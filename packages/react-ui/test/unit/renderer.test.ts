@@ -341,6 +341,24 @@ describe('Renderer', () => {
             expect(textComp.effect).toBe(TextEffect.Shadow);
             expect(textComp.effectOffset).toEqual([0.1, -0.1]);
         });
+
+        it('updates and resets alignment on an existing text component', () => {
+            const obj = mockNodeWrapper.object;
+            const textComp = mock<TextComponent>();
+            textComp.alignment = Alignment.Left;
+            obj.getComponent = vi.fn(() => textComp);
+
+            for (const [textAlign, alignment] of [
+                ['center', Alignment.Center],
+                ['right', Alignment.Right],
+                [undefined, Alignment.Left],
+            ] as const) {
+                mockNodeWrapper.props = {textAlign};
+                applyTextLayout(mockNodeWrapper, obj, mockContext);
+                expect(textComp.alignment).toBe(alignment);
+            }
+            expect(obj.addComponent).not.toHaveBeenCalled();
+        });
     });
 });
 

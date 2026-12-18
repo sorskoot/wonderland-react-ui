@@ -8,11 +8,12 @@ test('changing branches updates text alignment (issue 22)', async ({page}) => {
 
     await clickSceneLabel(page, 'Toggle');
     await expect.poll(async () => (await readScene(page)).labels).toContain('B');
-    await page.evaluate(
-        () => new Promise((resolve) => window.WL!.scene.onPostRender.once(resolve))
-    );
-    const {alignment} = await readScene(page, 'B');
-    expect(['Left', 'Center']).toContain(alignment);
-    test.fail(true, 'https://github.com/WonderlandEngine/wonderland-react-ui/issues/22');
-    expect(alignment).toBe('Center');
+    await expect.poll(async () => (await readScene(page, 'B')).alignment).toBe('Center');
+
+    await clickSceneLabel(page, 'Toggle');
+    await expect.poll(async () => (await readScene(page)).labels).toContain('A');
+    await expect.poll(async () => (await readScene(page, 'A')).alignment).toBe('Left');
+
+    await clickSceneLabel(page, 'Toggle');
+    await expect.poll(async () => (await readScene(page, 'B')).alignment).toBe('Center');
 });

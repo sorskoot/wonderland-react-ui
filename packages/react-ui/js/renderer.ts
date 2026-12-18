@@ -358,6 +358,9 @@ export function applyTextLayout(
             material: nodeWrapper.props.material ?? context.comp.textMaterial,
         });
     }
+    if (textComponent.alignment !== alignment) {
+        textComponent.alignment = alignment;
+    }
     const scale =
         TEXT_BASE_SIZE *
         (nodeWrapper.props.fontSize ?? DEFAULT_FONT_SIZE) *

@@ -113,9 +113,8 @@ No test code is added to the deployed example.
 3. Run `npm run test:e2e -- scenarios.spec.ts`. TSX and renderer edits need no editor
    rebuild. Repackage when changing scene assets or editor configuration.
 
-The [issue 22](https://github.com/WonderlandEngine/wonderland-react-ui/issues/22) test
-expects the final alignment assertion to fail. Remove `test.fail(...)` to see the raw failure
-or when fixing the bug. An unexpected pass also fails the suite.
+The [issue 22](https://github.com/WonderlandEngine/wonderland-react-ui/issues/22) scenario
+checks that text alignment updates correctly when switching between branches.
 
 ## Components
 
