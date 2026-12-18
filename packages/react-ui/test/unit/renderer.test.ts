@@ -1,18 +1,35 @@
 import {describe, it, expect, beforeEach, vi} from 'vitest';
+import {createElement} from 'react';
 import {
     applyLayoutToSceneGraph,
     applyToYogaNode,
     Context,
     NodeWrapper,
     ReactComp,
+    applyTextLayout,
+    initializeRenderer,
+    reconcilerInstance,
     ReactUiBase,
     UISpace,
 } from '../../js/renderer.js';
 import {COLLIDER_THICKNESS} from '../../js/constants.js';
 import {mock, mockDeep} from 'vitest-mock-extended';
-import {Config, Node, Yoga} from 'yoga-layout/load';
-import {CollisionComponent, Object3D, Scene, WonderlandEngine} from '@wonderlandengine/api';
+import {Config, Node, Wrap, Yoga} from 'yoga-layout/load';
+import {
+    Alignment,
+    CollisionComponent,
+    Material,
+    Object3D,
+    Scene,
+    TextComponent,
+    TextEffect,
+    TextWrapMode,
+    WonderlandEngine,
+} from '@wonderlandengine/api';
 import {CursorTarget} from '@wonderlandengine/components';
+import {Text} from '../../js/components/Text.js';
+import {MaterialContext, TextMaterial} from '../../js/components/component-types.js';
+import type {TextProps} from '../../js/renderer-types.js';
 
 function layoutNode(left: number, top: number, width: number, height: number) {
     return mock<NodeWrapper>({
@@ -80,6 +97,107 @@ describe('Renderer', () => {
 
             expect(mockNodeWrapper.props).toEqual(props);
         });
+    });
+
+    describe('applyTextLayout', () => {
+        it('should apply text layout to yoga node', () => {
+            const props = {
+                text: 'Hello World',
+                fontSize: 24,
+                textAlign: 'center',
+                textWrap: 'soft',
+                textEffect: 'shadow',
+                textEffectColor: '#ff0000',
+                textEffectOffset: [0.1, -0.1],
+            };
+            mockNodeWrapper.props = props;
+            const obj = mockNodeWrapper.object;
+
+            const textComp = mock<TextComponent>();
+            textComp.effectOffset = new Float32Array(2);
+            obj.addComponent = vi.fn((_, x) => {
+                textComp.text = x.text;
+                textComp.alignment = x.alignment;
+                textComp.verticalAlignment = x.verticalAlignment;
+                textComp.wrapMode = x.wrapMode;
+                textComp.material = x.material;
+                return textComp;
+            });
+
+            applyTextLayout(mockNodeWrapper, obj, mockContext);
+
+            expect(textComp.text).toBe(props.text);
+            expect(textComp.alignment).toBe(Alignment.Center);
+            expect(textComp.wrapMode).toBe(TextWrapMode.Soft);
+            expect(textComp.effect).toBe(TextEffect.Shadow);
+            expect(textComp.effectOffset).toEqual([0.1, -0.1]);
+        });
+    });
+
+    it('updates and resets text effects on the same component', async () => {
+        const renderer = await initializeRenderer();
+        const engineOffset = Float32Array.of(0.125, -0.125);
+        const textComp = mock<TextComponent>();
+        textComp.effectOffset = engineOffset;
+        const obj = mockNodeWrapper.object;
+        obj.addComponent = vi.fn((_, props) => {
+            Object.assign(textComp, props);
+            obj.getComponent.mockReturnValue(textComp);
+            return textComp;
+        });
+
+        const comp = mockContext.comp;
+        comp.scaling = [0.01, 0.01];
+        comp.engine.scene.addObject = vi.fn(() => obj);
+        const material = mock<Material & TextMaterial>();
+        const effectColors: number[][] = [];
+        material.setEffectColor = vi.fn((color) => effectColors.push(Array.from(color)));
+        const template = mock<Material & TextMaterial>({
+            color: 0xffffffff,
+            clone: () => material,
+        });
+        const tree = (props: TextProps) =>
+            createElement(
+                MaterialContext.Provider,
+                {value: {textMaterial: template}},
+                createElement(Text, {text: 'Hello', ...props})
+            );
+
+        renderer.render(
+            tree({
+                textEffect: 'shadow',
+                textEffectColor: '#ff0000',
+                textEffectOffset: [0.25, -0.25],
+            }),
+            comp
+        );
+        try {
+            expect(effectColors).toEqual([[1, 0, 0, 1]]);
+
+            reconcilerInstance.updateContainer(
+                tree({
+                    textEffect: 'outline',
+                    textEffectColor: 0,
+                    textEffectOffset: [0.5, 0],
+                }),
+                renderer.rootContainer,
+                null
+            );
+            expect(effectColors).toEqual([[1, 0, 0, 1], [0, 0, 0, 0]]);
+            expect(textComp.effect).toBe(TextEffect.Outline);
+            expect(textComp.effectOffset).toEqual([0.5, 0]);
+
+            reconcilerInstance.updateContainer(
+                tree({}),
+                renderer.rootContainer,
+                null
+            );
+            expect(textComp.effect).toBe(TextEffect.None);
+            expect(textComp.effectOffset).toEqual(engineOffset);
+            expect(obj.addComponent).toHaveBeenCalledTimes(1);
+        } finally {
+            renderer.unmountRoot();
+        }
     });
 });
 
