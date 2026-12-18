@@ -58,6 +58,46 @@ a complete component library nor API stability to ensure that future versions do
 
 We are grateful for contributions!
 
+## Browser tests
+
+Playwright runs the packaged worldspace example in headless Chromium with software WebGL. It
+clicks **Add Item** and **Remove** on the canvas and checks Wonderland's live scene, including
+repeated additions and preserving the other list items when removing one. There are no engine
+mocks, fixed click coordinates, or headset requirements. These tests cover desktop interactions,
+not WebXR input.
+
+Visual regression tests compare the rendered canvas with the baselines in
+`test/e2e/__screenshots__`. SwiftShader renders the canvas in software, so one set of baselines is
+shared by every OS. Up to 100 pixels may differ, which is enough for anti-aliasing noise but not
+for a changed widget. When a visual change is intended, review the new images and commit them:
+
+```sh
+npm run test:e2e:update
+```
+
+The tests hide the HTML VR button and briefly resize the viewport before capturing. Under
+SwiftShader, Wonderland keeps showing its loading screen until the canvas is resized; hardware
+GPUs aren't affected.
+
+From the repository root, with Node.js 20+ and a signed-in Wonderland Editor installed:
+
+```sh
+npm ci
+npm run build
+npm --prefix examples/example_worldspace ci
+npm --prefix examples/example_worldspace run build:wl
+npx playwright install chromium
+npm run test:e2e
+```
+
+Rebuild React UI and repackage the example after changing source. If the CLI can't find the
+Editor, set `WONDERLAND_EDITOR_PATH` to its executable. On Linux, use
+`npx playwright install --with-deps chromium` to install browser system dependencies too.
+
+Only packaging needs the Editor. To test an existing package, set `WLE_DEPLOY_DIR` to the
+directory containing its `index.html` and run Playwright. The GitHub Pages workflow does this
+with the artifact from its existing Wonderland packaging job and only deploys if the test passes.
+
 ## Components
 
 The following widgets/components are currently available:
