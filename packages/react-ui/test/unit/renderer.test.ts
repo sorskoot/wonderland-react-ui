@@ -1,4 +1,5 @@
 import {describe, it, expect, beforeEach, vi} from 'vitest';
+import {createElement, useState} from 'react';
 import {
     applyLayoutToSceneGraph,
     applyToYogaNode,
@@ -6,18 +7,221 @@ import {
     NodeWrapper,
     ReactComp,
     applyTextLayout,
+    initializeRenderer,
+    ReactUiBase,
+    UISpace,
 } from '../../js/renderer.js';
 import {mock} from 'vitest-mock-extended';
-import {Config, Node, Wrap, Yoga} from 'yoga-layout/load';
+import {Align, Config, Edge, FlexDirection, Node, PositionType, Yoga} from 'yoga-layout/load';
 import {
     Alignment,
+    Emitter,
     Object3D,
+    Prefab,
     Scene,
     TextComponent,
     TextEffect,
     TextWrapMode,
     WonderlandEngine,
 } from '@wonderlandengine/api';
+
+function createRenderHost() {
+    const owner = mock<ReactComp>();
+    owner.engine = mock<WonderlandEngine>();
+    owner.engine.scene = mock<Scene>();
+    owner.engine.scene.addObject = vi.fn(() => mock<Object3D>({isDestroyed: false}));
+    owner.object = mock<Object3D>();
+    owner.scaling = [1, 1];
+    let context!: Context;
+    owner.setContext = vi.fn((next: Context) => (context = next));
+    return {
+        owner,
+        get context() {
+            return context;
+        },
+    };
+}
+
+describe('React reconciliation', () => {
+    it('applies changed layout styles and restores defaults when styles are removed', async () => {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        const tree = (styled: boolean) =>
+            createElement('container', {
+                width: 100,
+                ...(styled && {
+                    padding: 20,
+                    flexDirection: FlexDirection.Row,
+                    alignSelf: Align.Center,
+                }),
+            });
+        try {
+            renderer.render(tree(false), host.owner);
+            const root = host.context.root!;
+            renderer.render(tree(true), host.owner);
+            root.node.calculateLayout(100, 100);
+            expect(host.context.root).toBe(root);
+            expect(root.node.getComputedPadding(Edge.Left)).toBe(20);
+            expect(root.node.getFlexDirection()).toBe(FlexDirection.Row);
+            expect(root.node.getAlignSelf()).toBe(Align.Center);
+
+            renderer.render(tree(false), host.owner);
+            root.node.calculateLayout(100, 100);
+            expect(root.node.getComputedPadding(Edge.Left)).toBe(0);
+            expect(root.node.getFlexDirection()).toBe(FlexDirection.Column);
+            expect(root.node.getAlignSelf()).toBe(Align.Auto);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('moves keyed children without rebuilding scene objects or changing their state', async () => {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        const onRender = vi.fn();
+        let nextHeight = 1;
+        const Item = () => {
+            const [height] = useState(() => nextHeight++);
+            return createElement('container', {height});
+        };
+        const tree = (keys: string[]) =>
+            createElement('container', {}, keys.map((key) => createElement(Item, {key})));
+        try {
+            renderer.render(tree(['a', 'b', 'c']), host.owner, onRender);
+            const root = host.context.root!;
+            const [a, b, c] = root.children;
+            renderer.render(tree(['c', 'a', 'b']), host.owner, onRender);
+            renderer.render(tree(['c', 'b', 'd', 'a']), host.owner, onRender);
+            root.node.calculateLayout(100, 100);
+
+            expect(root.children.map((child) => child.props.height)).toEqual([3, 2, 4, 1]);
+            expect(root.children[0]).toBe(c);
+            expect(root.children[1]).toBe(b);
+            expect(root.children[3]).toBe(a);
+            expect(root.node.getChildCount()).toBe(4);
+            expect(
+                Array.from({length: 4}, (_, i) => root.node.getChild(i).getComputedHeight())
+            ).toEqual([3, 2, 4, 1]);
+            expect(host.owner.engine.scene.addObject).toHaveBeenCalledTimes(5);
+            expect(onRender).toHaveBeenCalledTimes(3);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('clears a removed root, supports remounting and frees the config once on final teardown', async () => {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        const tree = createElement('container', {}, createElement('container'));
+        renderer.render(tree, host.owner);
+        const context = host.context;
+        const freeConfig = vi.spyOn(context.config, 'free');
+        const destroySceneObject = context.root!.object.destroy;
+
+        renderer.render(null, host.owner);
+        expect(context.root).toBeNull();
+        expect(context.wrappers).toHaveLength(0);
+        expect(destroySceneObject).toHaveBeenCalledOnce();
+        expect(freeConfig).not.toHaveBeenCalled();
+
+        renderer.render(tree, host.owner);
+        expect(host.context).toBe(context);
+        expect(context.wrappers).toHaveLength(2);
+        renderer.unmountRoot();
+        renderer.unmountRoot();
+        expect(context.root).toBeNull();
+        expect(context.wrappers).toHaveLength(0);
+        expect(freeConfig).toHaveBeenCalledOnce();
+        expect(renderer.rootContainer).toBeNull();
+    });
+
+    it('combines nested offsets when computing world-space collider bounds', async () => {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        const absolute = (left: number, top: number, width: number, height: number) => ({
+            left,
+            top,
+            width,
+            height,
+            position: PositionType.Absolute,
+        });
+        try {
+            renderer.render(
+                createElement(
+                    'container',
+                    {width: 100, height: 100},
+                    createElement(
+                        'container',
+                        absolute(80, 10, 20, 20),
+                        createElement('container', absolute(10, -20, 30, 20))
+                    )
+                ),
+                host.owner
+            );
+            host.context.root!.node.calculateLayout(100, 100);
+            expect(host.context.computeUIBounds()).toEqual({
+                minX: 0,
+                maxX: 120,
+                minY: -10,
+                maxY: 100,
+            });
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+});
+
+describe('Screen input', () => {
+    class ScreenUI extends ReactUiBase {
+        render() {
+            return null;
+        }
+    }
+
+    it('handles offset-canvas pointer events only while active, including before a view is assigned', () => {
+        const canvas = document.createElement('canvas');
+        vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+            new DOMRect(100, 50, 300, 200)
+        );
+        const removeListener = vi.spyOn(canvas, 'removeEventListener');
+        const engine = mock<WonderlandEngine>({canvas, onResize: new Emitter()});
+        const ui = new ScreenUI(mock<Prefab>({engine}));
+        ui.space = UISpace.Screen;
+        ui.dpr = 2;
+        ui.init();
+        const onClick = vi.spyOn(ui, 'onClick');
+        const onMove = vi.spyOn(ui, 'onMove');
+        const onDown = vi.spyOn(ui, 'onDown');
+        const onUp = vi.spyOn(ui, 'onUp');
+        const dispatch = (type: string, isPrimary = true) => {
+            const event = new PointerEvent(type, {clientX: 115, clientY: 60, isPrimary});
+            canvas.dispatchEvent(event);
+            return event;
+        };
+
+        ui.onActivate();
+        for (const [type, handler] of [
+            ['click', onClick],
+            ['pointermove', onMove],
+            ['pointerdown', onDown],
+            ['pointerup', onUp],
+        ] as const) {
+            const event = dispatch(type);
+            expect(handler).toHaveBeenCalledWith({x: 30, y: 20, e: event});
+        }
+        dispatch('pointerdown', false);
+        expect(onDown).toHaveBeenCalledOnce();
+
+        ui.onDeactivate();
+        expect(removeListener).toHaveBeenCalledWith('click', ui.callbacks.click, {capture: true});
+        dispatch('click');
+        expect(onClick).toHaveBeenCalledOnce();
+        ui.onActivate();
+        dispatch('click');
+        expect(onClick).toHaveBeenCalledTimes(2);
+        ui.onDeactivate();
+    });
+});
 
 describe('Renderer', () => {
     let mockContext: Context;
