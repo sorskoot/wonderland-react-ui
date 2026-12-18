@@ -9,6 +9,8 @@ permissions:
 
 jobs:
     package:
+        # Skipping packaging also skips its dependent deploy job on forks.
+        if: ${{ !github.event.repository.fork }}
         runs-on: ubuntu-latest
         container:
             image: wonderlandengine/editor:latest
