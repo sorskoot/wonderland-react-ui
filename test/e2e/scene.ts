@@ -1,5 +1,6 @@
 import {expect, type Page} from '@playwright/test';
 import type {
+    Alignment,
     Object3D,
     TextComponent,
     ViewComponent,
@@ -9,6 +10,7 @@ import type {
 declare global {
     interface Window {
         WL?: WonderlandEngine & {
+            Alignment: typeof Alignment;
             TextComponent: typeof TextComponent;
             ViewComponent: typeof ViewComponent;
         };
@@ -61,6 +63,7 @@ export function readScene(page: Page, clickLabel?: string, occurrence = 0) {
             const bounds = engine.canvas.getBoundingClientRect();
             return {
                 labels,
+                alignment: engine.Alignment[target.alignment],
                 position: {
                     x: ((clipX / clipW + 1) * bounds.width) / 2,
                     y: ((1 - clipY / clipW) * bounds.height) / 2,

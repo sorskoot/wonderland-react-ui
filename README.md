@@ -98,6 +98,25 @@ Only packaging needs the Editor. To test an existing package, set `WLE_DEPLOY_DI
 directory containing its `index.html` and run Playwright. The GitHub Pages workflow does this
 with the artifact from its existing Wonderland packaging job and only deploys if the test passes.
 
+### Reproducing a bug with TSX
+
+Package the worldspace scene once. For scenario tests, Playwright intercepts the request for
+`ReactUi-bundle.js` and serves an in-memory esbuild bundle from the editor's `js/index.js`.
+It substitutes a test component for the `ReactUi` registration and imports React UI from
+the workspace source. The browser still loads the packaged API, runtime, scene, and materials.
+No test code is added to the deployed example.
+
+1. Add `test/e2e/scenarios/my-bug.tsx` following `issue-22.tsx`. Export `const ReactUi =
+   scenario(MyComponent)` to inherit the scene's component properties and material context.
+2. In `test/e2e/scenarios.spec.ts`, call `await openScenario(page, 'my-bug', 'Initial label')`,
+   then use `clickSceneLabel` and `readScene` to exercise and inspect the live UI.
+3. Run `npm run test:e2e -- scenarios.spec.ts`. TSX and renderer edits need no editor
+   rebuild. Repackage when changing scene assets or editor configuration.
+
+The [issue 22](https://github.com/WonderlandEngine/wonderland-react-ui/issues/22) test
+expects the final alignment assertion to fail. Remove `test.fail(...)` to see the raw failure
+or when fixing the bug. An unexpected pass also fails the suite.
+
 ## Components
 
 The following widgets/components are currently available:
