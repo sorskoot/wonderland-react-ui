@@ -25,5 +25,9 @@
         "prettier": "^3.6.2",
         "typescript": "^5.8.3"
     },
-    "prettier": "@wonderlandengine/prettier-config"
+    "prettier": "@wonderlandengine/prettier-config",
+    "allowScripts": {
+        "esbuild": true,
+        "fsevents": false
+    }
 }

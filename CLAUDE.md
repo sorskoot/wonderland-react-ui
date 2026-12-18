@@ -1,0 +1,126 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+`@wonderlandengine/react-ui`: a custom React renderer (via `react-reconciler`) that draws UI into the
+Wonderland Engine scene graph instead of the DOM. Yoga (`yoga-layout`) computes flexbox layout; the
+renderer turns layout results into Wonderland `Object3D`s with mesh/text components.
+
+Layout:
+
+- `packages/react-ui/` — the published library and the only npm workspace (all source and tests
+  live here).
+- `examples/example_worldspace/`, `examples/example_screenspace/` — Wonderland Editor projects
+  (`.wlp`) that consume the library via `file:../../packages/react-ui`. They are **not**
+  workspaces (removed in c5c45ba; don't re-add them): each is a standalone npm project with its
+  own lockfile. `wonderland-editor` is the bin of each example's own `@wonderlandengine/cli`
+  devDependency, which then locates the installed `WonderlandEditor`.
+
+## Commands
+
+From the repo root:
+
+- `npm run bootstrap` — install the library workspace (does not install the examples).
+- `npm run build` — `tsc` the library into `packages/react-ui/dist`.
+- `build:dev`, `build:examples`, `build-all`, `build-all:dev` and `update-reactui` are currently
+  broken: they select `-w examples*`, which matches no workspace ("No workspaces found").
+
+To build an example (same order as `.github/workflows/github-pages.yml`): root `npm run
+bootstrap` and `npm run build`, then inside the example `npm run bootstrap` and `npm run build:wl`.
+
+From `packages/react-ui/`:
+
+- `npm run test:unit` — Vitest (happy-dom), runs `test/unit/**/*.test.ts`.
+- Single file: `npx vitest run test/unit/utils.test.ts`; single test: add `-t "<test name>"`.
+- `npm run test:unit:watch`, `npm run watch` (tsc watch).
+- `npm run test:ci` — build + unit tests.
+
+The tests need Node `^20.19.0 || >=22.12.0` (vite 7 via vitest 3; happy-dom 18 needs >=20).
+CI (`.github/workflows/npm-build.yml`) only runs `npm ci && npm run build` on Node 18, so bump
+its Node version before adding tests to it. The GitHub Pages workflow packages
+`example_worldspace` with the editor Docker image.
+
+`web-test-runner.config.js` exists (symlinks the Wonderland `deploy` folder, looks for
+`test/**/*.test.js`), but there is no script for it and no such tests currently.
+
+Root `package.json` has an npm 12 `allowScripts` policy (dependency install scripts are blocked
+unless listed): `esbuild` allowed by name, `fsevents` denied. Manage it with
+`npm install-scripts ls|approve|deny|prune`.
+
+## Architecture
+
+Nearly all logic is in `packages/react-ui/js/renderer.ts`:
+
+- **`ReactUiBase`** (abstract Wonderland `Component`) — users subclass it, implement `render()`
+  returning JSX, and attach it to an object. `render()` must wrap its tree in
+  `<MaterialContext.Provider value={this}>` (as both examples do); `ReactUiBase` does not provide
+  it, and without it panels get no material and `Image` throws. Overrides of `init`, `start`,
+  `update`, `onActivate` or `onDeactivate` must call `super` (`start()` is async:
+  `await super.start()`). Editor properties: `space` (world/screen), the three base materials
+  (`textMaterial`, `panelMaterial`, `panelMaterialTextured`), `width`/`height` (Yoga root size and
+  initial world-space collider size; overwritten from the canvas in screen space), `scalingMode`
+  (`ScalingType`) with `manualWidth`/`manualHeight` (screen space only), `rayCastMode`
+  (auto/collision/physx; see `_usePhysx()`), `collisionGroup`.
+  `start()` loads Yoga asynchronously (`initializeRenderer()`), then mounts the tree.
+  `update()` calls `updateLayout()` only when `needsUpdate` is set.
+- **Screen space** reparents the component's object to the active view and recomputes scale from
+  the inverse projection on viewport resize. **World space** creates a collider object
+  (`CollisionComponent` or `PhysXComponent`) plus a `CursorTarget` sized to the UI bounds.
+- **Input** has two paths, both dispatched by hit-testing Yoga nodes
+  (`forEachElementUnderneath`, `emitEvent`):
+    - World space: `@wonderlandengine/components` `Cursor`/`CursorTarget` events (onClick, onMove,
+      onUp, onDown), converted with `getCursorPosition`; these handlers are wrapped in
+      `reconcilerInstance.batchedUpdates`.
+    - Screen space: DOM `click`/`pointermove`/`pointerdown`/`pointerup` listeners on
+      `engine.canvas` (capture phase, the `callbacks` map), converted with `_dpiAdjust(e.clientX)`.
+- **`HostConfig`** — the reconciler host. Each host instance is a `NodeWrapper` (Yoga node +
+  `Object3D` + props + `dirty` flag), registered in a per-root `Context`. The `Object3D` is
+  created eagerly: `createInstance` → `applyToYogaNode` → `applyLayoutToSceneGraph(..., true)`.
+  `commitUpdate` passes `nextProps` to `applyToYogaNode`, which diffs them against the stored
+  `wrapper.props`, applies changed values to Yoga, then stores them; it also flags `needsUpdate`.
+  `prepareUpdate` skips updates when `propsEqual`.
+- **Layout pass**: `updateLayout()` → Yoga `calculateLayout` → `applyLayoutToSceneGraph`
+  positions objects and builds meshes per tag. `dirty` and `viewportChanged` are never cleared,
+  so every pass walks and resets every node. Text nodes use a Yoga measure function backed by
+  `TextComponent.getBoundingBox()`.
+
+Intrinsic host tags: `container`, `mesh`, `roundedRectangle`, `nineSlice`, `text3d` (not
+`text`, which collides with SVG). The `JSX` declarations in `js/jsx.d.ts` and
+`component-types.ts` don't take effect (module-local / no `React.JSX` augmentation), so JSX like
+`<text3d/>` fails to type-check: emit host tags with `React.createElement('tag', ...)`, as every
+component does. The public components in `js/components/*.tsx` wrap these tags: Panel,
+Panel9Slice and Image clone context materials when no material is passed; Text and Image
+**mutate** a caller-supplied material (`setColor`, `flatTexture`) rather than cloning it;
+Container/Row/Column/Plane neither clone nor color; Button keeps hover/active state.
+Mesh generation lives in `components/rounded-rectangle-mesh.ts` and `components/nine-slice.ts`;
+pure helpers (positioning, mesh transforms, text, prop comparison) are in `js/helpers/` and are
+the main unit-test targets.
+
+Package exports: `.` → `dist/index.js` (renderer + utils), `./components` →
+`dist/components.js`. A new component needs a re-export from `js/components.ts`; a new
+top-level entry point needs an `exports` entry in `packages/react-ui/package.json` (`files`
+already globs `dist/**`). Source imports use explicit `.js` extensions (NodeNext).
+
+Units: layout values are "pixel-like" units multiplied by `comp.scaling`; each child is offset
+by `Z_INC` in local z (so depth accumulates through parenting), plus an optional `z` prop.
+Colors accept hex strings, numeric RGBA (`0xff00ffff`) or `Float32Array` (`parseColor` in
+`js/utils.ts`).
+
+## Conventions
+
+Code style follows `.github/wonderland-instructions.md`. (`.github/copilot-instructions.md` is
+outdated in both paths and commands, e.g. it documents a removed `npm run test`; prefer this
+file.) Key points:
+
+- Prettier with `@wonderlandengine/prettier-config`; 4-space indent, 92-char lines.
+- Always use braces, `===`, `const` over `let`, template strings, explicit access modifiers;
+  avoid `any`. Private members are prefixed with `_`.
+- Wonderland components: register/unregister event handlers in `onActivate`/`onDeactivate` using
+  arrow-function properties; validate required properties in `start()` and throw with the
+  component name (in `ReactUiBase` subclasses, then `await super.start()`); never reference
+  children by index; use typed `getComponent(MeshComponent)` rather than string names in new
+  code.
+- Each unit test file in `test/unit/` mirrors a source file under `js/`.
+- Record user-visible changes in `CHANGELOG.md` (Keep a Changelog format).

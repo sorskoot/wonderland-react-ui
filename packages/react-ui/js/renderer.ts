@@ -690,9 +690,10 @@ const HostConfig: HostConfigType<
         internalHandle
     ) {
         debug('commitUpdate');
-        instance.props = nextProps;
         instance.dirty = true;
-        applyToYogaNode(instance.tag, instance.node, instance.props, instance);
+        /* Pass nextProps so applyToYogaNode can diff against the previous
+         * props still stored on the instance; it stores nextProps afterwards. */
+        applyToYogaNode(instance.tag, instance.node, nextProps, instance);
 
         instance.ctx!.comp.needsUpdate = true;
     },
@@ -1286,7 +1287,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             const canvas = this.engine.canvas!;
 
             for (const [k, v] of Object.entries(this.callbacks)) {
-                canvas.removeEventListener(k, v);
+                canvas.removeEventListener(k, v, {capture: true});
             }
         }
     }
