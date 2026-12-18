@@ -1316,8 +1316,10 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     }
 
     emitEvent(eventName: string, x: number, y: number, e: Event): NodeWrapper | null {
-        if (!this.ctx?.root) return null;
-        const target = this.forEachElementUnderneath(this.ctx.root, x, y, (w) => {
+        const root = this.ctx?.root;
+        if (!root) return null;
+        const target = this.forEachElementUnderneath(root, x, y, (w) => {
+            if (this.ctx?.root !== root) return false;
             const event = w?.props[eventName];
             if (event !== undefined) {
                 event({x, y, e});
@@ -1325,9 +1327,10 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             }
             return false;
         });
+        if (this.ctx?.root !== root) return null;
         if (DEBUG_EVENTS) {
             debug(eventName, `{${x}, ${y}}`, target);
-            this.ctx!.printTree();
+            this.ctx.printTree();
         }
         return target;
     }
@@ -1341,13 +1344,16 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     }
 
     onMove = ({x, y, e}: {x: number; y: number; e: any}) => {
-        if (!this.ctx) return null;
+        const ctx = this.ctx;
+        const root = ctx?.root;
+        if (!root) return null;
 
         const cur = (this.curGen = this.curGen ^ 0x1);
         /* Clear hovering flag */
-        this.ctx.wrappers.forEach((w) => (w.hovering![cur] = false));
+        ctx.wrappers.forEach((w) => (w.hovering![cur] = false));
         const target = this.emitEvent('onMove', x, y, e);
-        this.updateHoverState(x, y, e, target!);
+        if (this.ctx?.root !== root) return null;
+        this.updateHoverState(x, y, e, target);
     };
 
     updateHoverState(x: number, y: number, e: PointerEvent, node?: NodeWrapper | null) {

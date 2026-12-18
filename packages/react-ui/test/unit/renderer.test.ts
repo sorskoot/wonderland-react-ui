@@ -178,6 +178,36 @@ describe('Screen input', () => {
         }
     }
 
+    it('stops pointer dispatch when a move handler destroys the UI', async () => {
+        const host = createRenderHost();
+        const ui = new ScreenUI(mock<Prefab>());
+        const renderer = await initializeRenderer();
+        ui.renderer = renderer;
+        ui.init();
+        const onHover = vi.fn();
+        const childMove = vi.fn();
+        const tree = createElement(
+            'container',
+            {width: 100, height: 100, onMove: () => ui.onDestroy(), onHover},
+            createElement('container', {width: 100, height: 100, onMove: childMove})
+        );
+        try {
+            renderer.render(tree, host.owner);
+            host.context.root!.node.calculateLayout(100, 100);
+            ui.setContext(host.context);
+
+            expect(() =>
+                ui.onMove({x: 10, y: 10, e: new PointerEvent('pointermove')})
+            ).not.toThrow();
+            expect(ui.ctx).toBeNull();
+            expect(host.context.root).toBeNull();
+            expect(childMove).not.toHaveBeenCalled();
+            expect(onHover).not.toHaveBeenCalled();
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
     it('handles offset-canvas pointer events only while active, including before a view is assigned', () => {
         const canvas = document.createElement('canvas');
         vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
