@@ -883,39 +883,42 @@ export class Context {
     }
 
     computeUIBounds(): {minX: number; maxX: number; minY: number; maxY: number} {
-        if (!this.root) return {minX: 0, maxX: 0, minY: 0, maxY: 0};
+        if (!this.root) {
+            return {minX: 0, maxX: 0, minY: 0, maxY: 0};
+        }
 
-        const rootLeft = this.root.node.getComputedLeft();
-        const rootTop = this.root.node.getComputedTop();
-        const rootWidth = this.root.node.getComputedWidth();
-        const rootHeight = this.root.node.getComputedHeight();
+        let minX = Infinity,
+            maxX = -Infinity,
+            minY = Infinity,
+            maxY = -Infinity;
 
-        let minX = rootLeft,
-            maxX = rootLeft + rootWidth,
-            minY = rootTop,
-            maxY = rootTop + rootHeight;
-
+        /**
+         * Expands the bounds with each validated layout box in the subtree.
+         * @param node - The current node wrapper.
+         */
         const traverse = (node: NodeWrapper) => {
             const left = node.node.getComputedLeft();
             const top = node.node.getComputedTop();
             const width = node.node.getComputedWidth();
             const height = node.node.getComputedHeight();
+            const right = left + width;
+            const bottom = top + height;
 
-            if (isNaN(left) || isNaN(top) || isNaN(width) || isNaN(height)) {
-                const invalids = [];
-                if (isNaN(left)) invalids.push(`left=${left}`);
-                if (isNaN(top)) invalids.push(`top=${top}`);
-                if (isNaN(width)) invalids.push(`width=${width}`);
-                if (isNaN(height)) invalids.push(`height=${height}`);
+            if (
+                ![left, top, width, height, right, bottom].every(Number.isFinite) ||
+                width < 0 ||
+                height < 0
+            ) {
                 throw new Error(
                     `Context.computeUIBounds: Invalid layout values detected for node tag="${node.tag ?? 'unknown'}"` +
-                        ` [${invalids.join(', ')}]`
+                        ` [left=${left}, top=${top}, width=${width}, height=${height},` +
+                        ` right=${right}, bottom=${bottom}]`
                 );
             }
             minX = Math.min(minX, left);
-            maxX = Math.max(maxX, left + width);
+            maxX = Math.max(maxX, right);
             minY = Math.min(minY, top);
-            maxY = Math.max(maxY, top + height);
+            maxY = Math.max(maxY, bottom);
 
             node.children.forEach(traverse);
         };
@@ -1051,32 +1054,37 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             const bounds = this.ctx.computeUIBounds();
             const width = bounds.maxX - bounds.minX;
             const height = bounds.maxY - bounds.minY;
-            const centerX = (bounds.minX + bounds.maxX) / 2;
-            const centerY = (bounds.minY + bounds.maxY) / 2;
-
+            const centerX = bounds.minX + width / 2;
+            const centerY = bounds.minY + height / 2;
+            const position = [
+                centerX * this.scaling[0],
+                -centerY * this.scaling[1],
+                COLLIDER_THICKNESS / 2,
+            ];
+            // UI scaling converts layout units to local units; box half-extents use world units.
             const rootScaling = this.object.getScalingWorld(tempScale);
-
-            // Adjust for scaling
-            const scaledWidth = width * this.scaling[0];
-            const scaledHeight = height * this.scaling[1];
-            const scaledCenterX = centerX * this.scaling[0];
-            const scaledCenterY = -centerY * this.scaling[1]; // Flip Y for Wonderland coords
-
-            // Update collider position (center of bounds)
-            this._colliderObject.setPositionLocal([
-                scaledCenterX,
-                scaledCenterY,
+            const extents = new Float32Array([
+                0.5 * (width * this.scaling[0]) * rootScaling[0],
+                0.5 * (height * this.scaling[1]) * rootScaling[1],
                 COLLIDER_THICKNESS / 2,
             ]);
 
-            // Update extents (half-size)
+            if (
+                !Number.isFinite(width) ||
+                !Number.isFinite(height) ||
+                width < 0 ||
+                height < 0 ||
+                !position.every((value) => Number.isFinite(Math.fround(value))) ||
+                !extents.every((value) => Number.isFinite(value) && value >= 0)
+            ) {
+                throw new Error(
+                    `ReactUiBase.updateLayout: Invalid collider geometry ` +
+                        `[width=${width}, height=${height}, position=${position}, extents=${extents}]`
+                );
+            }
+
             const collision = this._colliderObject.getComponent(CollisionComponent)!;
-            const extents = new Float32Array(3);
-
-            extents[0] = 0.5 * scaledWidth * rootScaling[0]; // Half-width, scaled
-            extents[1] = 0.5 * scaledHeight * rootScaling[1]; // Half-height, scaled
-            extents[2] = COLLIDER_THICKNESS / 2; // Keep fixed depth
-
+            this._colliderObject.setPositionLocal(position);
             collision.extents.set(extents);
         }
 

@@ -5,10 +5,28 @@ import {
     Context,
     NodeWrapper,
     ReactComp,
+    ReactUiBase,
+    UISpace,
 } from '../../js/renderer.js';
-import {mock} from 'vitest-mock-extended';
+import {COLLIDER_THICKNESS} from '../../js/constants.js';
+import {mock, mockDeep} from 'vitest-mock-extended';
 import {Config, Node, Yoga} from 'yoga-layout/load';
-import {Object3D, Scene, WonderlandEngine} from '@wonderlandengine/api';
+import {CollisionComponent, Object3D, Scene, WonderlandEngine} from '@wonderlandengine/api';
+import {CursorTarget} from '@wonderlandengine/components';
+
+function layoutNode(left: number, top: number, width: number, height: number) {
+    return mock<NodeWrapper>({
+        children: [],
+        dirty: false,
+        node: mock<Node>({
+            hasNewLayout: () => false,
+            getComputedLeft: () => left,
+            getComputedTop: () => top,
+            getComputedWidth: () => width,
+            getComputedHeight: () => height,
+        }),
+    });
+}
 
 describe('Renderer', () => {
     let mockContext: Context;
@@ -133,5 +151,100 @@ describe('Context', () => {
                 context.computeUIBounds();
             }).toThrowError('Context.computeUIBounds: Invalid layout values detected');
         });
+
+        it.each([
+            [Infinity, 30],
+            [Number.MAX_VALUE, Number.MAX_VALUE],
+        ])('rejects invalid descendant geometry (left=%s, width=%s)', (left, width) => {
+            const yoga = mock<Yoga>();
+            yoga.Config.create = vi.fn(() => mock<Config>());
+            const context = new Context(mock<ReactComp>(), yoga);
+            context.root = layoutNode(0, 0, 100, 100);
+            const child = layoutNode(left, 0, width, 15);
+            child.tag = 'mesh';
+            context.root.children.push(child);
+
+            expect(() => context.computeUIBounds()).toThrow(
+                'Invalid layout values detected for node tag="mesh"'
+            );
+        });
     });
+});
+
+describe('ReactUiBase world-space collider layout', () => {
+    let ui: ReactUiBase;
+    let colliderObject: Object3D;
+    let extents: Float32Array;
+    let worldScale: number[];
+
+    beforeEach(() => {
+        const object = mock<Object3D>();
+        colliderObject = mock<Object3D>();
+        extents = new Float32Array(3);
+        worldScale = [2, 3, 1];
+        const collision = new CollisionComponent(mock<Scene>());
+        Object.defineProperty(collision, 'extents', {value: extents});
+        const target = mockDeep<CursorTarget>();
+        vi.mocked(colliderObject.getComponent).mockImplementation((type) =>
+            type === CollisionComponent ? collision : target
+        );
+        vi.mocked(object.findByNameDirect).mockReturnValue([colliderObject]);
+        vi.mocked(object.getScalingWorld).mockImplementation(
+            (out = new Float32Array(3)) => {
+                for (let i = 0; i < 3; i++) {
+                    out[i] = worldScale[i];
+                }
+                return out;
+            }
+        );
+
+        class TestUi extends ReactUiBase {
+            override get object() {
+                return object;
+            }
+
+            render() {
+                return null;
+            }
+        }
+
+        ui = new TestUi(mock<Scene>());
+        ui.space = UISpace.World;
+        ui.scaling = [0.25, 0.125];
+        ui.viewportChanged = false;
+        const yoga = mock<Yoga>();
+        yoga.Config.create = vi.fn(() => mock<Config>());
+        const context = new Context(ui, yoga);
+        context.root = layoutNode(2, 4, 12, 16);
+        ui.setContext(context);
+        ui.onActivate();
+        vi.mocked(colliderObject.setPositionLocal).mockClear();
+    });
+
+    it('sets the center in local units and the half-extents in world units', () => {
+        ui.updateLayout();
+
+        expect(colliderObject.setPositionLocal).toHaveBeenCalledWith([
+            2,
+            -1.5,
+            COLLIDER_THICKNESS / 2,
+        ]);
+        expect(extents).toEqual(new Float32Array([3, 3, COLLIDER_THICKNESS / 2]));
+    });
+
+    it.each([
+        ['an extent', 0.25, 3e38],
+        ['the center', 3e38, 0.01],
+    ])(
+        'leaves the collider unchanged when %s overflows float32',
+        (_, uiScaleX, worldScaleX) => {
+            const previousExtents = extents.slice();
+            ui.scaling[0] = uiScaleX;
+            worldScale[0] = worldScaleX;
+
+            expect(() => ui.updateLayout()).toThrow('Invalid collider geometry');
+            expect(colliderObject.setPositionLocal).not.toHaveBeenCalled();
+            expect(extents).toEqual(previousExtents);
+        }
+    );
 });
