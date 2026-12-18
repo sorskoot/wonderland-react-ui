@@ -50,7 +50,11 @@ export const Text = forwardRef<
 >((props, ref) => {
     const context = useContext(MaterialContext);
     const theme = useContext(ThemeContext);
-    const mat = props.material ?? useMemo(() => context.textMaterial?.clone(), []);
+    const clonedMaterial = useMemo(
+        () => context.textMaterial?.clone(),
+        [context.textMaterial]
+    );
+    const mat = props.material ?? clonedMaterial;
     if (mat) {
         (mat as unknown as TextMaterial).setColor(
             parseColor(

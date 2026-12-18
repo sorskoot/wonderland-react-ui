@@ -14,7 +14,7 @@ import {
 } from '@wonderlandengine/api';
 import {property} from '@wonderlandengine/api/decorators.js';
 import {mat4, vec3} from 'gl-matrix';
-import type {ReactNode} from 'react';
+import {Fragment, isValidElement, type ReactNode} from 'react';
 import type {YogaNodeProps, ReactComp, TextProps} from './renderer-types.js';
 import {Object3D, TextComponent, TextWrapMode, Font} from '@wonderlandengine/api';
 
@@ -95,6 +95,34 @@ import {
 export enum UISpace {
     World = 0,
     Screen = 1,
+}
+
+function setContainerRoot(ctx: Context, child: NodeWrapper, before?: NodeWrapper) {
+    if (ctx.root && ctx.root !== child) {
+        throw new Error(
+            'The renderer supports one root element; wrap multiple root siblings in a container.'
+        );
+    }
+    if (before && before !== child) {
+        throw new Error(
+            'The renderer supports one root element; wrap multiple root siblings in a container.'
+        );
+    }
+    ctx.root = child;
+    ctx.comp.needsUpdate = true;
+}
+
+function getRootChildren(element: ReactNode): ReactNode[] {
+    if (element == null || typeof element === 'boolean') return [];
+    if (Array.isArray(element)) {
+        const children: ReactNode[] = [];
+        for (const child of element) children.push(...getRootChildren(child));
+        return children;
+    }
+    if (isValidElement<{children?: ReactNode}>(element) && element.type === Fragment) {
+        return getRootChildren(element.props.children);
+    }
+    return [element];
 }
 
 export enum ScalingType {
@@ -241,12 +269,11 @@ export function applyLayoutToSceneGraph(n: NodeWrapper, context: Context, force?
             }
 
             const oldBorderSize = (m as any).borderSize ?? 0;
-            const needsBorderMeshUpdate = oldBorderSize != borderSize;
             const bm =
                 child.getComponent('mesh', 1) ?? child.addComponent('mesh', {} as any);
             bm.active = borderSize != 0;
             bm.material = n.props.borderMaterial;
-            if (needsBorderMeshUpdate) {
+            if (needsUpdate || oldBorderSize != borderSize) {
                 if (borderSize != 0) {
                     bm.mesh = roundedRectangleOutline(
                         context.comp.engine,
@@ -263,8 +290,8 @@ export function applyLayoutToSceneGraph(n: NodeWrapper, context: Context, force?
                         },
                         bm.mesh
                     );
-                    (m as any).borderSize = borderSize;
                 }
+                (m as any).borderSize = borderSize;
             }
 
             child.setPositionLocal(transforms.position);
@@ -324,28 +351,8 @@ export function applyTextLayout(
     } else {
         setPositionLeft(object, nodeWrapper, context.comp.scaling);
     }
-    const wrap = nodeWrapper.props.textWrap;
-    let textWrapMode = TextWrapMode.None;
-    if (wrap === 'soft') {
-        textWrapMode = TextWrapMode.Soft;
-    } else if (wrap === 'hard') {
-        textWrapMode = TextWrapMode.Hard;
-    } else if (wrap === 'clip') {
-        textWrapMode = TextWrapMode.Clip;
-    }
-
-    let textEffect = TextEffect.None;
-    switch (nodeWrapper.props.textEffect) {
-        case 'outline':
-            textEffect = TextEffect.Outline;
-            break;
-        case 'shadow':
-            textEffect = TextEffect.Shadow;
-            break;
-        default:
-            textEffect = TextEffect.None;
-            break;
-    }
+    const textWrapMode = getTextWrapMode(nodeWrapper.props.textWrap);
+    const textEffect = getTextEffect(nodeWrapper.props.textEffect);
     let textComponent = object.getComponent(TextComponent);
     if (!textComponent) {
         textComponent = object.addComponent(TextComponent, {
@@ -358,9 +365,12 @@ export function applyTextLayout(
             material: nodeWrapper.props.material ?? context.comp.textMaterial,
         });
     }
-    if (textComponent.alignment !== alignment) {
-        textComponent.alignment = alignment;
-    }
+    textComponent.text = nodeWrapper.props.text ?? '';
+    textComponent.alignment = alignment;
+    textComponent.wrapMode = textWrapMode;
+    textComponent.effect = textEffect;
+    textComponent.effectOffset = nodeWrapper.props.textEffectOffset ?? [0, 0];
+    textComponent.verticalAlignment = VerticalAlignment.Top;
     const scale =
         TEXT_BASE_SIZE *
         (nodeWrapper.props.fontSize ?? DEFAULT_FONT_SIZE) *
@@ -376,6 +386,30 @@ export function applyTextLayout(
     }
 }
 
+function getTextWrapMode(wrap: TextProps['textWrap']): TextWrapMode {
+    switch (wrap) {
+        case 'soft':
+            return TextWrapMode.Soft;
+        case 'hard':
+            return TextWrapMode.Hard;
+        case 'clip':
+            return TextWrapMode.Clip;
+        default:
+            return TextWrapMode.None;
+    }
+}
+
+function getTextEffect(effect: TextProps['textEffect']): TextEffect {
+    switch (effect) {
+        case 'outline':
+            return TextEffect.Outline;
+        case 'shadow':
+            return TextEffect.Shadow;
+        default:
+            return TextEffect.None;
+    }
+}
+
 export function applyToYogaNode(
     tag: string,
     node: YogaNode,
@@ -385,6 +419,7 @@ export function applyToYogaNode(
 ) {
     if (tag === 'text3d') {
         const p = props as TextProps;
+        const previousProps = wrapper.props as TextProps;
         let t = wrapper.object?.getComponent(TextComponent)!;
         if (!t) {
             wrapper.props.text = p.text;
@@ -397,8 +432,28 @@ export function applyToYogaNode(
             applyLayoutToSceneGraph(wrapper, ctx!, true);
             t = wrapper.object?.getComponent(TextComponent)!;
         }
-        if (t.text !== p.text) {
-            t.text = p.text;
+        const nextText = p.text ?? '';
+        const nextWrapMode = getTextWrapMode(p.textWrap);
+        const nextEffect = getTextEffect(p.textEffect);
+        const nextMaterial = p.material ?? ctx?.comp.textMaterial;
+        if (t.text !== nextText) {
+            t.text = nextText;
+        }
+        if (t.wrapMode !== nextWrapMode) {
+            t.wrapMode = nextWrapMode;
+        }
+        if (t.effect !== nextEffect) {
+            t.effect = nextEffect;
+        }
+        if (t.material !== nextMaterial) {
+            t.material = nextMaterial;
+        }
+        if (
+            previousProps.text !== p.text ||
+            previousProps.fontSize !== p.fontSize ||
+            previousProps.textWrap !== p.textWrap ||
+            previousProps.material !== p.material
+        ) {
             node.markDirty();
         }
         node.setWidth(props.width);
@@ -625,8 +680,7 @@ const HostConfig: HostConfigType<
     appendChildToContainer(ctx: Context, child?: NodeWrapper) {
         debug('appendChildToContainer', ctx, child);
         if (!child) return;
-        ctx.root = child;
-        ctx.comp.needsUpdate = true;
+        setContainerRoot(ctx, child);
     },
     insertInContainerBefore(
         container: Context,
@@ -635,9 +689,7 @@ const HostConfig: HostConfigType<
     ) {
         debug('insertContainerBefore', container, child, beforeChild);
         if (!child) return;
-        // When inserting into the root container, set the root and mark for update
-        container.root = child;
-        container.comp.needsUpdate = true;
+        setContainerRoot(container, child, beforeChild);
     },
     insertBefore(parent: NodeWrapper, child: NodeWrapper | undefined, before: NodeWrapper) {
         debug('insertBefore', parent, child, before);
@@ -827,6 +879,8 @@ export class NodeWrapper {
     ctx: Context;
     /** Hover state for mouse/pointer handling (internal two-slot boolean). */
     hovering = [false, false];
+    /** Whether this node received a pointer-down that has not yet been released. */
+    pressed = false;
     /** Dirty flag indicating that layout/props need to be re-applied. */
     dirty = true;
 
@@ -1143,6 +1197,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             pointermove: this.onPointerMove.bind(this),
             pointerdown: this.onPointerDown.bind(this),
             pointerup: this.onPointerUp.bind(this),
+            pointercancel: this.onPointerCancel.bind(this),
         };
     }
 
@@ -1297,7 +1352,8 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         node: NodeWrapper | null,
         x: number,
         y: number,
-        callback: (node: NodeWrapper) => boolean
+        callback: (node: NodeWrapper, inside: boolean) => boolean,
+        visitOutside = false
     ): NodeWrapper | null {
         if (node === null) return null;
 
@@ -1310,11 +1366,15 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         let target = null;
         if (inside) {
             node.hovering![this.curGen] = true;
-            if (callback(node)) target = node;
+        }
+        if (inside || visitOutside) {
+            if (callback(node, inside)) target = node;
         }
 
         for (let n of node.children!) {
-            target = this.forEachElementUnderneath(n, x - l, y - t, callback) ?? target;
+            target =
+                this.forEachElementUnderneath(n, x - l, y - t, callback, visitOutside) ??
+                target;
         }
 
         return target;
@@ -1323,15 +1383,25 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     emitEvent(eventName: string, x: number, y: number, e: Event): NodeWrapper | null {
         const root = this.ctx?.root;
         if (!root) return null;
-        const target = this.forEachElementUnderneath(root, x, y, (w) => {
-            if (this.ctx?.root !== root) return false;
-            const event = w?.props[eventName];
-            if (event !== undefined) {
-                event({x, y, e});
-                return true;
-            }
-            return false;
-        });
+        const release = eventName === 'onUp';
+        const target = this.forEachElementUnderneath(
+            root,
+            x,
+            y,
+            (w, inside) => {
+                if (this.ctx?.root !== root) return false;
+                if (release && !inside && !w.pressed) return false;
+                const event = w?.props[eventName];
+                if (event !== undefined) {
+                    if (eventName === 'onDown') w.pressed = true;
+                    if (release) w.pressed = false;
+                    event({x, y, e});
+                    return true;
+                }
+                return false;
+            },
+            release
+        );
         if (this.ctx?.root !== root) return null;
         if (DEBUG_EVENTS) {
             debug(eventName, `{${x}, ${y}}`, target);
@@ -1414,6 +1484,11 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         return this.onUp(this._screenPointerEvent(e));
     }
 
+    onPointerCancel(e: PointerEvent): NodeWrapper | null {
+        if (!e.isPrimary) return null;
+        return this.onUp(this._screenPointerEvent(e));
+    }
+
     renderCallback() {
         // FIXME: Never called
         this.needsUpdate = true;
@@ -1475,8 +1550,15 @@ export async function initializeRenderer(): Promise<Renderer> {
             });
         },
         render(element: ReactNode, reactComp: ReactComp, callback?: () => void) {
+            if (getRootChildren(element).length > 1) {
+                throw new Error(
+                    'The renderer supports one root element; wrap multiple root siblings in a container.'
+                );
+            }
             if (context && context.comp !== reactComp) {
-                throw new Error('Unmount the renderer before rendering into another ReactComp.');
+                throw new Error(
+                    'Unmount the renderer before rendering into another ReactComp.'
+                );
             }
             if (!context) {
                 context = new Context(reactComp, yoga!);

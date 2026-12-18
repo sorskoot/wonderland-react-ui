@@ -3,6 +3,8 @@ import type {
     Alignment,
     Object3D,
     TextComponent,
+    TextEffect,
+    TextWrapMode,
     ViewComponent,
     WonderlandEngine,
 } from '@wonderlandengine/api';
@@ -12,6 +14,8 @@ declare global {
         WL?: WonderlandEngine & {
             Alignment: typeof Alignment;
             TextComponent: typeof TextComponent;
+            TextEffect: typeof TextEffect;
+            TextWrapMode: typeof TextWrapMode;
             ViewComponent: typeof ViewComponent;
         };
     }
@@ -23,7 +27,13 @@ export function readScene(page: Page, clickLabel?: string, occurrence = 0) {
             const engine = window.WL;
             const root = engine?.scene.findByName('ReactUI', true)[0];
             if (!engine || !root) {
-                return {labels: [], position: null};
+                return {
+                    labels: [],
+                    position: null,
+                    alignment: null,
+                    wrapMode: null,
+                    effect: null,
+                };
             }
 
             const {TextComponent, ViewComponent} = engine;
@@ -40,7 +50,13 @@ export function readScene(page: Page, clickLabel?: string, occurrence = 0) {
             const labels = nodes.map((node) => node.text);
             const target = nodes.filter((node) => node.text === label)[labelOccurrence];
             if (!target) {
-                return {labels, position: null};
+                return {
+                    labels,
+                    position: null,
+                    alignment: null,
+                    wrapMode: null,
+                    effect: null,
+                };
             }
 
             const view = engine.scene
@@ -64,6 +80,8 @@ export function readScene(page: Page, clickLabel?: string, occurrence = 0) {
             return {
                 labels,
                 alignment: engine.Alignment[target.alignment],
+                wrapMode: engine.TextWrapMode[target.wrapMode],
+                effect: engine.TextEffect[target.effect],
                 position: {
                     x: ((clipX / clipW + 1) * bounds.width) / 2,
                     y: ((1 - clipY / clipW) * bounds.height) / 2,
