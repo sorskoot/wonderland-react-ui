@@ -38,12 +38,38 @@ From `packages/react-ui/`:
 - `npm run test:ci` — build + unit tests.
 
 The tests need Node `^20.19.0 || >=22.12.0` (vite 7 via vitest 3; happy-dom 18 needs >=20).
-CI (`.github/workflows/npm-build.yml`) only runs `npm ci && npm run build` on Node 18, so bump
-its Node version before adding tests to it. The GitHub Pages workflow packages
-`example_worldspace` with the editor Docker image.
+CI (`.github/workflows/npm-build.yml`) only runs `npm ci && npm run build` on Node 22. The
+GitHub Pages workflow packages `example_worldspace` with the editor Docker image and runs
+`npm run test:e2e` against it before deploying.
 
 `web-test-runner.config.js` exists (symlinks the Wonderland `deploy` folder, looks for
 `test/**/*.test.js`), but there is no script for it and no such tests currently.
+
+Browser tests (Playwright, `test/e2e/`) run the packaged `example_worldspace` in headless
+Chromium with software WebGL (SwiftShader): they click **Add Item**/**Remove** on the canvas and
+check Wonderland's live scene, plus visual regression tests against the baselines in
+`test/e2e/__screenshots__` (one shared set for every OS; up to 100 differing pixels allowed).
+They cover desktop interactions, not WebXR. From the repo root, with Node 20+ and a signed-in
+Wonderland Editor installed:
+
+```sh
+npm ci
+npm run build
+npm --prefix examples/example_worldspace ci
+npm --prefix examples/example_worldspace run build:wl
+npx playwright install chromium
+npm run test:e2e
+```
+
+- Rebuild the library and repackage the example after changing source. If the CLI can't find the
+  Editor, set `WONDERLAND_EDITOR_PATH` to its executable.
+- Only packaging needs the Editor: to test an existing package, set `WLE_DEPLOY_DIR` to the
+  directory containing its `index.html` (the GitHub Pages workflow does this and only deploys if
+  the tests pass).
+- **When a visual change is intended**, run `npm run test:e2e:update`, check the new images in
+  `test/e2e/__screenshots__`, and commit them.
+- Under SwiftShader, Wonderland keeps its loading screen until the canvas is resized, so the
+  tests briefly resize the viewport and hide the HTML VR button before capturing.
 
 Root `package.json` has an npm 12 `allowScripts` policy (dependency install scripts are blocked
 unless listed): `esbuild` allowed by name, `fsevents` denied. Manage it with
