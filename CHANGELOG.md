@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Update text alignment on reused components when React props change or are removed.
 - Apply changed and removed Yoga styles on React updates and keep keyed children in layout order.
 - Preserve component state across renderer calls for the same UI component, deliver render callbacks, and release the Yoga tree and config on unmount.
 - Remove screen input listeners on deactivation, use canvas-relative pointer coordinates, and include nested layout offsets in world-space collider bounds.
