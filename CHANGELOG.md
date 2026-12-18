@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [???]
 
+### Fixed
+
+- Apply changed and removed Yoga styles on React updates and keep keyed children in layout order.
+- Preserve component state across renderer calls for the same UI component, deliver render callbacks, and release the Yoga tree and config on unmount.
+- Remove screen input listeners on deactivation, use canvas-relative pointer coordinates, and include nested layout offsets in world-space collider bounds.
+
 ### Change
 
 - Catch 2 possible NaN values coming from getComputedWidth and getComputedHeight. Because of this, the scale becomes NaN initially. Any code that depends on that might break.
