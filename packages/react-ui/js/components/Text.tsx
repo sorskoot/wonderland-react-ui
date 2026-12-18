@@ -61,9 +61,10 @@ export const Text = forwardRef<
                 tempColor
             )
         );
-        if (props.textEffectColor) {
+        const effectColor = props.textEffectColor;
+        if (effectColor !== null && effectColor !== undefined) {
             (mat as unknown as TextMaterial).setEffectColor(
-                parseColor(props.textEffectColor, tempColor)
+                parseColor(effectColor, tempColor)
             );
         }
     }

@@ -121,6 +121,7 @@ const topLeft = vec3.create();
 const bottomRight = vec3.create();
 
 const tempBBVec4 = new Float32Array(4);
+const defaultTextEffectOffsets = new WeakMap<TextComponent, Float32Array>();
 
 export function computeTextDimensions(
     n: NodeWrapper,
@@ -300,6 +301,28 @@ export function applyLayoutToSceneGraph(n: NodeWrapper, context: Context, force?
     });
 }
 
+function applyTextEffect(component: TextComponent, props: TextProps) {
+    let effect = TextEffect.None;
+    if (props.textEffect === 'outline') {
+        effect = TextEffect.Outline;
+    } else if (props.textEffect === 'shadow') {
+        effect = TextEffect.Shadow;
+    }
+    component.effect = effect;
+
+    const defaultOffset = defaultTextEffectOffsets.get(component);
+    const offset = props.textEffectOffset;
+    if (offset !== null && offset !== undefined) {
+        if (!defaultOffset) {
+            defaultTextEffectOffsets.set(component, component.effectOffset);
+        }
+        component.effectOffset = offset;
+    } else if (defaultOffset) {
+        component.effectOffset = defaultOffset;
+        defaultTextEffectOffsets.delete(component);
+    }
+}
+
 export function applyTextLayout(
     nodeWrapper: NodeWrapper,
     object: Object3D,
@@ -326,29 +349,16 @@ export function applyTextLayout(
         textWrapMode = TextWrapMode.Clip;
     }
 
-    let textEffect = TextEffect.None;
-    switch (nodeWrapper.props.textEffect) {
-        case 'outline':
-            textEffect = TextEffect.Outline;
-            break;
-        case 'shadow':
-            textEffect = TextEffect.Shadow;
-            break;
-        default:
-            textEffect = TextEffect.None;
-            break;
-    }
     let textComponent = object.getComponent(TextComponent);
     if (!textComponent) {
         textComponent = object.addComponent(TextComponent, {
             text: nodeWrapper.props.text,
             alignment,
-            effect: textEffect,
-            effectOffset: nodeWrapper.props.textEffectOffset,
             verticalAlignment: VerticalAlignment.Top,
             wrapMode: textWrapMode,
             material: nodeWrapper.props.material ?? context.comp.textMaterial,
         });
+        applyTextEffect(textComponent, nodeWrapper.props);
     }
     const scale =
         TEXT_BASE_SIZE *
@@ -385,6 +395,8 @@ export function applyToYogaNode(
             wrapper.props.textEffectColor = p.textEffectColor;
             applyLayoutToSceneGraph(wrapper, ctx!, true);
             t = wrapper.object?.getComponent(TextComponent)!;
+        } else {
+            applyTextEffect(t, p);
         }
         if (t.text !== p.text) {
             t.text = p.text;

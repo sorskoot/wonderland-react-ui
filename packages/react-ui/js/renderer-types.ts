@@ -100,14 +100,14 @@ export interface TextProps extends YogaNodeProps {
     textAlign?: 'left' | 'center' | 'right';
     textWrap?: 'none' | 'soft' | 'hard' | 'clip';
     /**
-     * Text effect to apply.
+     * Text effect to apply. Defaults to `none`.
      * For `outline`, you need to have the Outline option checked in Wonderland Editor.
      * For `shadow`, no special setup is required in Wonderland Editor.
      */
     textEffect?: 'none' | 'outline' | 'shadow';
     /** Color of the text effect */
     textEffectColor?: Color | null;
-    /** Offset of the text effect */
+    /** Offset of the text effect. Omit or pass `null` to use the engine default. */
     textEffectOffset?: Vec2 | null;
 }
 
