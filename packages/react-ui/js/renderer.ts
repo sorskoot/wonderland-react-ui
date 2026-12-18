@@ -413,7 +413,7 @@ export function applyToYogaNode(
     if (wrapper.props.alignItems !== props.alignItems)
         node.setAlignItems(props.alignItems ?? Align.Stretch);
     if (wrapper.props.alignSelf !== props.alignSelf)
-        node.setAlignSelf(props.alignSelf ?? Align.FlexStart);
+        node.setAlignSelf(props.alignSelf ?? Align.Auto);
     if (wrapper.props.aspectRatio !== props.aspectRatio)
         node.setAspectRatio(props.aspectRatio);
 
@@ -465,7 +465,7 @@ export function applyToYogaNode(
     if (wrapper.props.minHeight !== props.minHeight) node.setMinHeight(props.minHeight);
     if (wrapper.props.minWidth !== props.minWidth) node.setMinWidth(props.minWidth);
     if (wrapper.props.overflow !== props.overflow)
-        node.setOverflow(props.overflow ?? Overflow.Hidden);
+        node.setOverflow(props.overflow ?? Overflow.Visible);
 
     if (wrapper.props.padding !== props.padding) node.setPadding(Edge.All, props.padding);
     if (wrapper.props.paddingTop !== props.paddingTop)
@@ -485,6 +485,21 @@ export function applyToYogaNode(
     if (wrapper.props.right !== props.right) node.setPosition(Edge.Right, props.right);
 
     wrapper.props = {...props};
+}
+
+function insertLayoutChild(parent: NodeWrapper, child: NodeWrapper, before?: NodeWrapper) {
+    if (child === before) return;
+    if (child.parent) {
+        child.parent.node.removeChild(child.node);
+        child.parent.children.splice(child.parent.children.indexOf(child), 1);
+    }
+
+    const beforeIndex = before ? parent.children.indexOf(before) : -1;
+    const index = beforeIndex < 0 ? parent.children.length : beforeIndex;
+    parent.node.insertChild(child.node, index);
+    parent.children.splice(index, 0, child);
+    child.parent = parent;
+    parent.ctx.comp.needsUpdate = true;
 }
 
 /**
@@ -598,27 +613,11 @@ const HostConfig: HostConfigType<
     },
     appendInitialChild(parent: NodeWrapper, child?: NodeWrapper) {
         debug('appendInitialChild', child, parent);
-        if (!child) return;
-
-        applyToYogaNode(child.tag, child.node, child.props, child);
-        parent.node.insertChild(child.node, parent.node.getChildCount());
-
-        child.parent = parent;
-        parent.children!.push(child);
-
-        parent.ctx!.comp.needsUpdate = true;
+        if (child) insertLayoutChild(parent, child);
     },
     appendChild(parent: NodeWrapper, child?: NodeWrapper) {
         debug('appendChild', parent, child);
-        if (!child) return;
-
-        applyToYogaNode(child.tag, child.node, child.props, child);
-        parent.node.insertChild(child.node, parent.node.getChildCount());
-
-        child.parent = parent;
-        parent.children!.push(child);
-
-        parent.ctx!.comp.needsUpdate = true;
+        if (child) insertLayoutChild(parent, child);
     },
     appendChildToContainer(ctx: Context, child?: NodeWrapper) {
         debug('appendChildToContainer', ctx, child);
@@ -639,18 +638,7 @@ const HostConfig: HostConfigType<
     },
     insertBefore(parent: NodeWrapper, child: NodeWrapper | undefined, before: NodeWrapper) {
         debug('insertBefore', parent, child, before);
-        if (!child) return;
-
-        applyToYogaNode(child.tag, child.node, child.props, child);
-
-        const beforeIndex = parent.children.findIndex((childNode) => childNode === before);
-        const insertIndex = beforeIndex !== -1 ? beforeIndex : parent.children.length;
-        parent.node.insertChild(child.node, insertIndex);
-        parent.children.splice(insertIndex, 0, child);
-
-        child.parent = parent;
-
-        parent.ctx!.comp.needsUpdate = true;
+        if (child) insertLayoutChild(parent, child, before);
     },
     removeChild(parent: NodeWrapper, child?: NodeWrapper) {
         debug('removeChild', parent, child);
@@ -663,6 +651,7 @@ const HostConfig: HostConfigType<
         debug('removeChildFromContainer', ctx, child);
         if (!child) return;
         destroyTreeForNode(child, ctx);
+        ctx.comp.needsUpdate = true;
     },
     finalizeInitialChildren(
         instance: NodeWrapper,
@@ -725,7 +714,6 @@ const HostConfig: HostConfigType<
         debug('clearContainer', ctx);
         if (!ctx.root) return;
         destroyTreeForNode(ctx.root, ctx);
-        ctx.root = null;
     },
     getInstanceFromScope(scopeInstance: any) {
         debug('getInstanceFromScope', scopeInstance);
@@ -767,7 +755,8 @@ export interface Renderer {
     unmountRoot: () => void;
 
     /**
-     * Render a React element tree into the provided ReactComp context.
+     * Render or update a single root tree owned by the provided ReactComp.
+     * Unmount before using this renderer with a different ReactComp.
      *
      * @param element - The React element or tree to render.
      * @param reactComp - The ReactComp instance that provides engine context.
@@ -787,6 +776,8 @@ export interface Renderer {
  * @param ctx - The Context that owns this wrapper (used for cleanup).
  */
 export function destroyTreeForNode(child: NodeWrapper, ctx: Context) {
+    if (ctx.root === child) ctx.root = null;
+
     const childCount = child.children.length ?? 0;
     for (let c = childCount - 1; c >= 0; --c) {
         destroyTreeForNode(child.children[c], ctx);
@@ -919,19 +910,14 @@ export class Context {
     computeUIBounds(): {minX: number; maxX: number; minY: number; maxY: number} {
         if (!this.root) return {minX: 0, maxX: 0, minY: 0, maxY: 0};
 
-        const rootLeft = this.root.node.getComputedLeft();
-        const rootTop = this.root.node.getComputedTop();
-        const rootWidth = this.root.node.getComputedWidth();
-        const rootHeight = this.root.node.getComputedHeight();
+        let minX = Infinity,
+            maxX = -Infinity,
+            minY = Infinity,
+            maxY = -Infinity;
 
-        let minX = rootLeft,
-            maxX = rootLeft + rootWidth,
-            minY = rootTop,
-            maxY = rootTop + rootHeight;
-
-        const traverse = (node: NodeWrapper) => {
-            const left = node.node.getComputedLeft();
-            const top = node.node.getComputedTop();
+        const traverse = (node: NodeWrapper, parentX: number, parentY: number) => {
+            const left = parentX + node.node.getComputedLeft();
+            const top = parentY + node.node.getComputedTop();
             const width = node.node.getComputedWidth();
             const height = node.node.getComputedHeight();
 
@@ -951,10 +937,10 @@ export class Context {
             minY = Math.min(minY, top);
             maxY = Math.max(maxY, top + height);
 
-            node.children.forEach(traverse);
+            node.children.forEach((child) => traverse(child, left, top));
         };
 
-        traverse(this.root);
+        traverse(this.root, 0, 0);
         return {minX, maxX, minY, maxY};
     }
 }
@@ -1026,6 +1012,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     }
 
     private _colliderObject?: Object3D;
+    private _destroyed = false;
 
     static onRegister(engine: WonderlandEngine) {
         engine.registerComponent(CursorTarget);
@@ -1077,7 +1064,10 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     }
 
     updateLayout() {
-        if (!this.ctx?.root) return;
+        if (!this.ctx?.root) {
+            this.needsUpdate = false;
+            return;
+        }
 
         debug('updateLayout', this.width, this.height);
         this.ctx.wrappers.forEach((w) => applyToYogaNode(w.tag, w.node, w.props, w));
@@ -1164,7 +1154,9 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             /* Calculate size of the UI */
             this._onViewportResize();
         }
-        this.renderer = await initializeRenderer();
+        const renderer = await initializeRenderer();
+        if (this._destroyed) return;
+        this.renderer = renderer;
         this.renderer.render(this.render(), this);
     }
 
@@ -1283,8 +1275,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             target.onDown.remove('onDown');
         } else {
             this.engine.onResize.remove(this._onViewportResize);
-            if (!this._viewComponent) return;
-            const canvas = this.engine.canvas!;
+            const canvas = this.engine.canvas;
 
             for (const [k, v] of Object.entries(this.callbacks)) {
                 canvas.removeEventListener(k, v, {capture: true});
@@ -1293,7 +1284,10 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     }
 
     override onDestroy(): void {
+        this._destroyed = true;
         this.renderer?.unmountRoot();
+        this.renderer = undefined;
+        this.ctx = null;
     }
 
     forEachElementUnderneath(
@@ -1324,8 +1318,10 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     }
 
     emitEvent(eventName: string, x: number, y: number, e: Event): NodeWrapper | null {
-        if (!this.ctx?.root) return null;
-        const target = this.forEachElementUnderneath(this.ctx.root, x, y, (w) => {
+        const root = this.ctx?.root;
+        if (!root) return null;
+        const target = this.forEachElementUnderneath(root, x, y, (w) => {
+            if (this.ctx?.root !== root) return false;
             const event = w?.props[eventName];
             if (event !== undefined) {
                 event({x, y, e});
@@ -1333,9 +1329,10 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             }
             return false;
         });
+        if (this.ctx?.root !== root) return null;
         if (DEBUG_EVENTS) {
             debug(eventName, `{${x}, ${y}}`, target);
-            this.ctx!.printTree();
+            this.ctx.printTree();
         }
         return target;
     }
@@ -1345,19 +1342,20 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     onPointerMove(e: PointerEvent) {
         /* Don't care about secondary pointers */
         if (!e.isPrimary) return null;
-        const x = this._dpiAdjust(e.clientX);
-        const y = this._dpiAdjust(e.clientY);
-        this.onMove({x, y, e});
+        this.onMove(this._screenPointerEvent(e));
     }
 
     onMove = ({x, y, e}: {x: number; y: number; e: any}) => {
-        if (!this.ctx) return null;
+        const ctx = this.ctx;
+        const root = ctx?.root;
+        if (!root) return null;
 
         const cur = (this.curGen = this.curGen ^ 0x1);
         /* Clear hovering flag */
-        this.ctx.wrappers.forEach((w) => (w.hovering![cur] = false));
+        ctx.wrappers.forEach((w) => (w.hovering![cur] = false));
         const target = this.emitEvent('onMove', x, y, e);
-        this.updateHoverState(x, y, e, target!);
+        if (this.ctx?.root !== root) return null;
+        this.updateHoverState(x, y, e, target);
     };
 
     updateHoverState(x: number, y: number, e: PointerEvent, node?: NodeWrapper | null) {
@@ -1396,27 +1394,21 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     };
 
     onPointerClick(e: PointerEvent) {
-        const x = this._dpiAdjust(e.clientX);
-        const y = this._dpiAdjust(e.clientY);
-        this.onClick({x, y, e});
+        this.onClick(this._screenPointerEvent(e));
     }
 
     /** 'pointerdown' event listener */
     onPointerDown(e: PointerEvent): NodeWrapper | null {
         /* Don't care about secondary pointers or non-left clicks */
         if (!e.isPrimary || e.button !== 0) return null;
-        const x = this._dpiAdjust(e.clientX);
-        const y = this._dpiAdjust(e.clientY);
-        return this.onDown({x, y, e});
+        return this.onDown(this._screenPointerEvent(e));
     }
 
     /** 'pointerup' event listener */
     onPointerUp(e: PointerEvent): NodeWrapper | null {
         /* Don't care about secondary pointers or non-left clicks */
         if (!e.isPrimary || e.button !== 0) return null;
-        const x = this._dpiAdjust(e.clientX);
-        const y = this._dpiAdjust(e.clientY);
-        return this.onUp({x, y, e});
+        return this.onUp(this._screenPointerEvent(e));
     }
 
     renderCallback() {
@@ -1426,6 +1418,15 @@ export abstract class ReactUiBase extends Component implements ReactComp {
 
     private _dpiAdjust(value: number) {
         return value * this.pixelSizeAdjustment * this.dpr;
+    }
+
+    private _screenPointerEvent(e: PointerEvent) {
+        const {left, top} = this.engine.canvas.getBoundingClientRect();
+        return {
+            x: this._dpiAdjust(e.clientX - left),
+            y: this._dpiAdjust(e.clientY - top),
+            e,
+        };
     }
 
     private _usePhysx(): boolean {
@@ -1447,13 +1448,7 @@ let yoga: Yoga | null = null;
 
 let yogaInitializationPromise: Promise<void> | null = null;
 
-type yogaRenderer = {
-    rootContainer: Reconciler.OpaqueRoot;
-    unmountRoot(): void;
-    render(element: ReactNode, reactComp: ReactComp, callback?: () => void): void;
-};
-
-export async function initializeRenderer() {
+export async function initializeRenderer(): Promise<Renderer> {
     if (!yoga) {
         if (!yogaInitializationPromise) {
             yogaInitializationPromise = loadYoga().then((loadedYoga) => {
@@ -1463,37 +1458,47 @@ export async function initializeRenderer() {
 
         await yogaInitializationPromise;
     }
-    return {
+    let context: Context | null = null;
+    const renderer: Renderer = {
         rootContainer: null,
         unmountRoot() {
-            reconcilerInstance.updateContainer(null, this.rootContainer);
+            if (!context) return;
+            const previousContext = context;
+            const container = this.rootContainer;
+            context = null;
+            this.rootContainer = null;
+            reconcilerInstance.updateContainer(null, container, null, () => {
+                previousContext.config.free();
+            });
         },
         render(element: ReactNode, reactComp: ReactComp, callback?: () => void) {
-            const container = reconcilerInstance.createContainer(
-                new Context(reactComp, yoga!),
-                0,
-                null,
-                false,
-                null,
-                'root',
-                (e: Error) => console.error(e),
-                null
-            );
-            this.rootContainer = container;
-            reactComp.setContext(container.containerInfo);
-
-            const parentComponent = null;
-            reconcilerInstance.updateContainer(
-                element,
-                container,
-                parentComponent,
-                reactComp.renderCallback.bind(reactComp)
-            );
-            reconcilerInstance.injectIntoDevTools({
-                bundleType: 0,
-                version: '0.2.1',
-                rendererPackageName: 'wonderlandengine/react-ui',
+            if (context && context.comp !== reactComp) {
+                throw new Error('Unmount the renderer before rendering into another ReactComp.');
+            }
+            if (!context) {
+                context = new Context(reactComp, yoga!);
+                this.rootContainer = reconcilerInstance.createContainer(
+                    context,
+                    0,
+                    null,
+                    false,
+                    null,
+                    'root',
+                    (e: Error) => console.error(e),
+                    null
+                );
+                reactComp.setContext(context);
+                reconcilerInstance.injectIntoDevTools({
+                    bundleType: 0,
+                    version: '0.2.1',
+                    rendererPackageName: 'wonderlandengine/react-ui',
+                });
+            }
+            reconcilerInstance.updateContainer(element, this.rootContainer, null, () => {
+                reactComp.renderCallback();
+                callback?.();
             });
         },
     };
+    return renderer;
 }
