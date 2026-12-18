@@ -6,6 +6,8 @@
 
 # Package build
 **/dist/
+/test-results/
+/playwright-report/
 
 # Local editor data
 **/.editor/
