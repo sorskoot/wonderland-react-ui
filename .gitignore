@@ -3,6 +3,7 @@
 
 # Packaged project files
 **/deploy/
+**/deploy-*/
 
 # Package build
 **/dist/

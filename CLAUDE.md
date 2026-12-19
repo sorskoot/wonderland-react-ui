@@ -17,6 +17,11 @@ Layout:
   workspaces (removed in c5c45ba; don't re-add them): each is a standalone npm project with its
   own lockfile. `wonderland-editor` is the bin of each example's own `@wonderlandengine/cli`
   devDependency, which then locates the installed `WonderlandEditor`.
+- `example_worldspace` holds a second project, `ReactUi_orthographic.wlp` (orthographic camera,
+  world- and screen-space UI, UI pipelines with depth function `always`), sharing its assets and
+  `js/react-ui.tsx`. Its entry point is `orthographic/index.js`, outside `js/`: with an entry
+  point inside `js/`, packaging it also rewrote the `wle:auto-*` blocks of `js/index.js`.
+  Package it with `npm run build:wl:orthographic` (into `deploy-orthographic/`).
 
 ## Commands
 
