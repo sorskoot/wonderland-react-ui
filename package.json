@@ -23,6 +23,8 @@
     },
     "devDependencies": {
         "@playwright/test": "^1.66.1",
+        "@wonderlandengine/api": "^1.6.1",
+        "@wonderlandengine/components": "^1.2.6",
         "@wonderlandengine/prettier-config": "^1.0.0",
         "esbuild": "^0.25.5",
         "http-server": "^14.1.1",

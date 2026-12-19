@@ -26,6 +26,9 @@ Layout:
   - `npm run build:wl` packages all four into `deploy/<name>/`; `build:wl:<name>` packages one.
   - `wonderland-editor` is the bin of the project's own `@wonderlandengine/cli` devDependency,
     which then locates the installed `WonderlandEditor`.
+  - The projects are in Wonderland Engine 1.6.1 format, matching `@wonderlandengine/api` 1.6.x.
+    To upgrade them, open each `.wlp` in the Editor window and save it (File > Save): packaging
+    and `--windowless` runs migrate the project only in memory and never write it back.
 
 ## Commands
 
