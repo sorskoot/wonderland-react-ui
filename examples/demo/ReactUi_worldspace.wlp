@@ -653,7 +653,7 @@
     },
     "settings": {
         "project": {
-            "name": "ReactUi",
+            "name": "ReactUi_worldspace",
             "version": [
                 1,
                 4,
@@ -674,10 +674,10 @@
         },
         "scripting": {
             "application": {
-                "output": "ReactUi-bundle.js",
+                "output": "ReactUi_worldspace-bundle.js",
                 "bundling": "esbuild",
                 "esbuildFlags": "--format=esm --target=es2022",
-                "entryPoint": "js/index.js"
+                "entryPoint": "entries/worldspace/index.js"
             },
             "libraryPaths": [
                 "/js/lib/"
@@ -689,6 +689,7 @@
                 "bundling": "none"
             },
             "esbuildFlagsEditor": "",
+            "materialDefinitions": "",
             "materialDefinitions": ""
         },
         "rendering": {

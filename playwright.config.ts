@@ -3,7 +3,7 @@ import {join, resolve} from 'node:path';
 import {defineConfig} from '@playwright/test';
 
 const deployDir = resolve(
-    process.env.WLE_DEPLOY_DIR ?? join('examples', 'example_worldspace', 'deploy')
+    process.env.WLE_DEPLOY_DIR ?? join('examples', 'demo', 'deploy', 'worldspace')
 );
 const baseURL = 'http://127.0.0.1:4173';
 

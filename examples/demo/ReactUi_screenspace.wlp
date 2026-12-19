@@ -12,6 +12,17 @@
                 },
                 {}
             ],
+            "translation": [
+                -3.2591099,
+                1.8000135,
+                1.7569212
+            ],
+            "rotation": [
+                0.0,
+                -0.3768199,
+                0.0,
+                0.9262865
+            ],
             "scaling": [
                 0.9999998,
                 1.0,
@@ -41,9 +52,9 @@
                 0.7069638
             ],
             "scaling": [
-                25.0,
-                25.0,
-                25.0
+                4.0,
+                4.0,
+                4.0
             ]
         },
         "17": {
@@ -51,31 +62,44 @@
             "parent": "14",
             "components": [
                 {
-                    "type": "view",
-                    "view": {
-                        "projectionType": "orthographic",
-                        "near": 0.0099999,
-                        "extent": 10.0
-                    }
+                    "type": "view"
                 },
                 {
-                    "type": "mouse-look",
-                    "active": false
+                    "type": "mouse-look"
                 },
                 {
                     "type": "cursor"
+                }
+            ]
+        },
+        "18": {
+            "name": "EyeLeft",
+            "parent": "14",
+            "components": [
+                {
+                    "type": "view"
                 },
                 {
-                    "type": "orbital-camera",
-                    "orbital-camera": {
-                        "mouseButtonIndex": 2
+                    "type": "input",
+                    "input": {
+                        "type": "eye left"
                     }
                 }
-            ],
-            "translation": [
-                0.0,
-                1.0,
-                0.0
+            ]
+        },
+        "19": {
+            "name": "EyeRight",
+            "parent": "14",
+            "components": [
+                {
+                    "type": "view"
+                },
+                {
+                    "type": "input",
+                    "input": {
+                        "type": "eye right"
+                    }
+                }
             ]
         },
         "21": {
@@ -133,7 +157,7 @@
             ]
         },
         "76": {
-            "name": "ReactUI Screenspace",
+            "name": "ReactUI",
             "translation": [
                 -1.5764961,
                 3.0037891,
@@ -189,6 +213,76 @@
                 }
             ]
         },
+        "83": {
+            "name": "RayRight",
+            "parent": "14",
+            "components": [
+                {
+                    "type": "input",
+                    "input": {
+                        "type": "ray right"
+                    }
+                },
+                {
+                    "type": "cursor",
+                    "cursor": {
+                        "cursorObject": "86"
+                    }
+                }
+            ]
+        },
+        "84": {
+            "name": "HandRight",
+            "parent": "14",
+            "components": [
+                {
+                    "type": "input",
+                    "input": {
+                        "type": "hand right"
+                    }
+                },
+                {
+                    "type": "input-profile",
+                    "input-profile": {
+                        "handedness": "right"
+                    }
+                }
+            ]
+        },
+        "85": {
+            "name": "HandLeft",
+            "parent": "14",
+            "components": [
+                {
+                    "type": "input",
+                    "input": {
+                        "type": "hand left"
+                    }
+                },
+                {
+                    "type": "input-profile",
+                    "input-profile": {
+                        "handedness": "left"
+                    }
+                }
+            ],
+            "translation": [
+                -2.384185791015625e-7,
+                0.0,
+                0.0
+            ],
+            "rotation": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "scaling": [
+                1.0000002,
+                1.0,
+                1.0000002
+            ]
+        },
         "86": {
             "name": "Mesh",
             "components": [
@@ -204,92 +298,6 @@
                 0.0099999,
                 0.0099999,
                 0.0099999
-            ]
-        },
-        "85": {
-            "name": "ReactUI Worldspace",
-            "parent": null,
-            "components": [
-                {
-                    "type": "react-ui",
-                    "react-ui": {
-                        "textMaterial": "80",
-                        "space": "world",
-                        "panelMaterial": "26",
-                        "panelMaterialSecondary": "22",
-                        "panelMaterialSecondaryHovered": "77",
-                        "width": 450,
-                        "height": 900,
-                        "borderMaterial": "22",
-                        "panelSecondaryHovered": [
-                            0.4862744,
-                            0.0,
-                            0.3315511,
-                            1.0
-                        ],
-                        "panelSecondary": [
-                            0.317647,
-                            0.0,
-                            0.2165777,
-                            1.0
-                        ],
-                        "panelSecondaryActive": [
-                            0.4862744,
-                            0.0,
-                            0.3315511,
-                            1.0
-                        ],
-                        "panelMaterialTextured": "7",
-                        "nineSliceTexture": "88",
-                        "manualHeight": 1080.0,
-                        "manualWidth": 1080.0,
-                        "scalingMode": "FixedHeight"
-                    }
-                }
-            ],
-            "scaling": [
-                0.0625,
-                0.0625,
-                0.0625
-            ],
-            "translation": [
-                0.0,
-                2.0,
-                0.0
-            ],
-            "rotation": [
-                0.0,
-                0.0,
-                0.0,
-                1.0
-            ]
-        },
-        "84": {
-            "name": "Mesh.000",
-            "components": [
-                {
-                    "type": "mesh",
-                    "mesh": {
-                        "mesh": "8",
-                        "material": "20"
-                    }
-                }
-            ],
-            "scaling": [
-                0.5,
-                0.5,
-                0.5
-            ],
-            "translation": [
-                0.0,
-                0.5,
-                0.0
-            ],
-            "rotation": [
-                0.0,
-                0.0,
-                0.0,
-                1.0
             ]
         }
     },
@@ -648,7 +656,7 @@
     },
     "settings": {
         "project": {
-            "name": "ReactUi_orthographic",
+            "name": "ReactUi_screenspace",
             "version": [
                 1,
                 4,
@@ -657,10 +665,10 @@
         },
         "xr": {
             "vr": {
-                "enable": false
+                "enable": true
             },
-            "leftEyeObject": null,
-            "rightEyeObject": null,
+            "leftEyeObject": "18",
+            "rightEyeObject": "19",
             "webxr": {
                 "requiredFeatures": {
                     "local": true
@@ -669,17 +677,17 @@
         },
         "scripting": {
             "application": {
-                "output": "ReactUi_orthographic-bundle.js",
+                "output": "ReactUi_screenspace-bundle.js",
                 "bundling": "esbuild",
                 "esbuildFlags": "--format=esm --target=es2022",
-                "entryPoint": "orthographic/index.js"
+                "entryPoint": "entries/screenspace/index.js"
             },
             "libraryPaths": [
                 "/js/lib/"
             ],
             "components": {
                 "sourcePaths": [
-                    "js/react-ui.tsx"
+                    "js/"
                 ],
                 "bundling": "none"
             },
@@ -705,6 +713,35 @@
     "animations": {},
     "skins": {},
     "pipelines": {
+        "79": {
+            "link": {
+                "name": "Flat Opaque",
+                "file": "default"
+            },
+            "name": "UI Color",
+            "depthFunction": "less or equal"
+        },
+        "82": {
+            "link": {
+                "name": "Flat Opaque",
+                "file": "default"
+            },
+            "name": "UI Color Textured",
+            "depthFunction": "less or equal",
+            "features": {
+                "TEXTURED": true
+            }
+        },
+        "78": {
+            "link": {
+                "name": "Text",
+                "file": "default"
+            },
+            "name": "UI Text",
+            "depthTest": true,
+            "depthFunction": "always",
+            "sampleAlphaToCoverage": true
+        },
         "33": {
             "link": {
                 "name": "DistanceFieldVector",
@@ -843,35 +880,6 @@
                 "name": "VertexColor",
                 "file": "default"
             }
-        },
-        "79": {
-            "link": {
-                "name": "Flat Opaque",
-                "file": "default"
-            },
-            "name": "UI Color",
-            "depthFunction": "always"
-        },
-        "82": {
-            "link": {
-                "name": "Flat Opaque",
-                "file": "default"
-            },
-            "name": "UI Color Textured",
-            "depthFunction": "always",
-            "features": {
-                "TEXTURED": true
-            }
-        },
-        "78": {
-            "link": {
-                "name": "Text",
-                "file": "default"
-            },
-            "name": "UI Text",
-            "depthTest": true,
-            "depthFunction": "always",
-            "sampleAlphaToCoverage": true
         }
     },
     "textures": {

@@ -84,8 +84,8 @@ From the repository root, with Node.js 20+ and a signed-in Wonderland Editor ins
 ```sh
 npm ci
 npm run build
-npm --prefix examples/example_worldspace ci
-npm --prefix examples/example_worldspace run build:wl
+npm --prefix examples/demo ci
+npm --prefix examples/demo run build:wl:worldspace
 npx playwright install chromium
 npm run test:e2e
 ```
@@ -101,7 +101,8 @@ with the artifact from its existing Wonderland packaging job and only deploys if
 ### Reproducing a bug with TSX
 
 Package the worldspace scene once. For scenario tests, Playwright intercepts the request for
-`ReactUi-bundle.js` and serves an in-memory esbuild bundle from the editor's `js/index.js`.
+`ReactUi_worldspace-bundle.js` and serves an in-memory esbuild bundle from the editor's
+`entries/worldspace/index.js`.
 It substitutes a test component for the `ReactUi` registration and imports React UI from
 the workspace source. The browser still loads the packaged API, runtime, scene, and materials.
 No test code is added to the deployed example.

@@ -16,7 +16,7 @@ import {Cursor} from '@wonderlandengine/components';
 import {InputProfile} from '@wonderlandengine/components';
 import {MouseLookComponent} from '@wonderlandengine/components';
 import {WasdControlsComponent} from '@wonderlandengine/components';
-import {ReactUi} from './react-ui.tsx';
+import {ReactUi} from './../../js/react-ui.tsx';
 /* wle:auto-imports:end */
 
 import { loadRuntime } from '@wonderlandengine/api';
@@ -24,7 +24,7 @@ import * as API from '@wonderlandengine/api'; // Deprecated: Backward compatibil
 
 /* wle:auto-constants:start */
 const Constants = {
-    ProjectName: 'ReactUi',
+    ProjectName: 'ReactUi_screenspace',
     RuntimeBaseName: 'WonderlandRuntime',
     WebXRRequiredFeatures: ['local',],
     WebXROptionalFeatures: ['local','hand-tracking','hit-test',],
