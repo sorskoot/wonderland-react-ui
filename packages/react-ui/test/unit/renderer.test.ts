@@ -382,6 +382,61 @@ describe('Screen input', () => {
         }
     });
 
+    it('clears hover and releases only the leaving source, once, when it leaves the UI', async () => {
+        const host = createRenderHost();
+        const ui = new ScreenUI(mock<Prefab>());
+        const renderer = await initializeRenderer();
+        const upA = vi.fn();
+        const upB = vi.fn();
+        const unhoverA = vi.fn();
+        const tree = createElement(
+            'container',
+            {width: 200, height: 100, flexDirection: FlexDirection.Row},
+            createElement('container', {
+                width: 100,
+                height: 100,
+                onDown: vi.fn(),
+                onUp: upA,
+                onHover: vi.fn(),
+                onUnhover: unhoverA,
+            }),
+            createElement('container', {
+                width: 100,
+                height: 100,
+                onDown: vi.fn(),
+                onUp: upB,
+            })
+        );
+        const leaving = {};
+        const staying = {};
+        const e = new PointerEvent('pointerdown');
+        try {
+            renderer.render(tree, host.owner);
+            host.context.root!.node.calculateLayout(200, 100);
+            ui.setContext(host.context);
+
+            ui.onMove({x: 10, y: 10, e});
+            ui.onDown({x: 10, y: 10, e, source: leaving});
+            ui.onDown({x: 150, y: 10, e, source: staying});
+
+            ui.onLeave({x: 10, y: 10, e, source: leaving});
+            expect(unhoverA).toHaveBeenCalledOnce();
+            expect(upA).toHaveBeenCalledOnce();
+            expect(upB).not.toHaveBeenCalled();
+
+            ui.onLeave({x: 10, y: 10, e, source: leaving});
+            expect(unhoverA).toHaveBeenCalledOnce();
+            expect(upA).toHaveBeenCalledOnce();
+            expect(upB).not.toHaveBeenCalled();
+
+            ui.onUp({x: 150, y: 10, e, source: staying});
+            expect(upB).toHaveBeenCalledOnce();
+            expect(upA).toHaveBeenCalledOnce();
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
     it('captures the pointer when a screen-space press hits a node', async () => {
         const host = createRenderHost();
         const canvas = document.createElement('canvas');

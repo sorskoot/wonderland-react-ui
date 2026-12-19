@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Synchronize text properties on updates, invalidate measurements when font or wrapping inputs change, and keep rounded panel outlines aligned with fill geometry.
 - Ignore stale image loads after source changes or unmount, report texture load failures, and keep zero-progress fills hidden without a forced minimum width.
 - Release pressed buttons when a pointer exits the button or canvas or is cancelled (per XR controller in world space), preserve keyed child moves, and report unsupported multiple root host elements clearly.
+- Release pressed buttons and clear hover state when a world-space cursor leaves the UI, since the cursor no longer reports the release there.
 
 ### Change
 

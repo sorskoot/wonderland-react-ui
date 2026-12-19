@@ -1181,6 +1181,8 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         this.onUp = (e: any) => reconcilerInstance.batchedUpdates(onUp, e);
         const onDown = this.onDown;
         this.onDown = (e: any) => reconcilerInstance.batchedUpdates(onDown, e);
+        const onLeave = this.onLeave;
+        this.onLeave = (e: any) => reconcilerInstance.batchedUpdates(onLeave, e);
 
         this.callbacks = {
             click: this.onPointerClick.bind(this),
@@ -1276,6 +1278,15 @@ export abstract class ReactUiBase extends Component implements ReactComp {
                 },
                 {id: 'onDown'}
             );
+            /* The cursor only reports releases over a collider, so a press that leaves
+             * the UI would never be released */
+            target.onUnhover.add(
+                (_, c, e) => {
+                    const [x, y] = this.getCursorPosition(c as Cursor);
+                    this.onLeave({x, y, e, source: c});
+                },
+                {id: 'onUnhover'}
+            );
 
             const extents = this.object.getScalingWorld(new Float32Array(3));
             extents[0] *= 0.5 * this.width * this.scaling[0];
@@ -1321,6 +1332,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             target.onMove.remove('onMove');
             target.onUp.remove('onUp');
             target.onDown.remove('onDown');
+            target.onUnhover.remove('onUnhover');
         } else {
             this.engine.onResize.remove(this._onViewportResize);
             const canvas = this.engine.canvas;
@@ -1460,6 +1472,25 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     onUp = (e: {x: number; y: number; e: EventTypes; source?: unknown}) => {
         const t = this.emitEvent('onUp', e.x, e.y, e.e, e.source);
         return t;
+    };
+
+    /**
+     * Called when an input source leaves the UI: clears hover state and releases
+     * every node that source still holds pressed.
+     */
+    onLeave = (e: {x: number; y: number; e?: EventTypes; source?: unknown}) => {
+        const ctx = this.ctx;
+        if (!ctx?.root) return;
+        const source = e.source ?? DEFAULT_INPUT_SOURCE;
+
+        const cur = (this.curGen = this.curGen ^ 0x1);
+        ctx.wrappers.forEach((w) => (w.hovering![cur] = false));
+        this.updateHoverState(e.x, e.y, e.e as PointerEvent, null);
+
+        ctx.wrappers.forEach((w) => {
+            if (this.ctx !== ctx || !w.pressedBy.delete(source)) return;
+            w.props.onUp?.({x: e.x, y: e.y, e: e.e});
+        });
     };
 
     onPointerClick(e: PointerEvent) {
