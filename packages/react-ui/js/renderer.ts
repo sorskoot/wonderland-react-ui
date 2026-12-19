@@ -14,7 +14,7 @@ import {
 } from '@wonderlandengine/api';
 import {property} from '@wonderlandengine/api/decorators.js';
 import {mat4, vec3} from 'gl-matrix';
-import {Fragment, isValidElement, type ReactNode} from 'react';
+import {type ReactNode} from 'react';
 import type {YogaNodeProps, ReactComp, TextProps} from './renderer-types.js';
 import {Object3D, TextComponent, TextWrapMode, Font} from '@wonderlandengine/api';
 
@@ -97,32 +97,19 @@ export enum UISpace {
     Screen = 1,
 }
 
+const MULTIPLE_ROOTS_MESSAGE =
+    'The renderer supports one root element; wrap multiple root siblings in a container.';
+
+/* Host config methods must not throw during React's commit (it corrupts the reconciler's
+ * state), so extra host roots are recorded here and reported once the commit finishes. */
 function setContainerRoot(ctx: Context, child: NodeWrapper, before?: NodeWrapper) {
-    if (ctx.root && ctx.root !== child) {
-        throw new Error(
-            'The renderer supports one root element; wrap multiple root siblings in a container.'
-        );
-    }
-    if (before && before !== child) {
-        throw new Error(
-            'The renderer supports one root element; wrap multiple root siblings in a container.'
-        );
+    if ((ctx.root && ctx.root !== child) || (before && before !== child)) {
+        ctx.extraRoots.add(child);
+        console.error(MULTIPLE_ROOTS_MESSAGE);
+        return;
     }
     ctx.root = child;
     ctx.comp.needsUpdate = true;
-}
-
-function getRootChildren(element: ReactNode): ReactNode[] {
-    if (element == null || typeof element === 'boolean') return [];
-    if (Array.isArray(element)) {
-        const children: ReactNode[] = [];
-        for (const child of element) children.push(...getRootChildren(child));
-        return children;
-    }
-    if (isValidElement<{children?: ReactNode}>(element) && element.type === Fragment) {
-        return getRootChildren(element.props.children);
-    }
-    return [element];
 }
 
 export enum ScalingType {
@@ -415,7 +402,7 @@ export function applyToYogaNode(
     node: YogaNode,
     props: any,
     wrapper: NodeWrapper,
-    ctx?: Context
+    ctx: Context | undefined = wrapper.ctx
 ) {
     if (tag === 'text3d') {
         const p = props as TextProps;
@@ -832,6 +819,7 @@ export interface Renderer {
  */
 export function destroyTreeForNode(child: NodeWrapper, ctx: Context) {
     if (ctx.root === child) ctx.root = null;
+    ctx.extraRoots.delete(child);
 
     const childCount = child.children.length ?? 0;
     for (let c = childCount - 1; c >= 0; --c) {
@@ -879,8 +867,8 @@ export class NodeWrapper {
     ctx: Context;
     /** Hover state for mouse/pointer handling (internal two-slot boolean). */
     hovering = [false, false];
-    /** Whether this node received a pointer-down that has not yet been released. */
-    pressed = false;
+    /** Input sources (cursors or pointer ids) whose pointer-down has not yet been released. */
+    pressedBy = new Set<unknown>();
     /** Dirty flag indicating that layout/props need to be re-applied. */
     dirty = true;
 
@@ -908,6 +896,8 @@ export class NodeWrapper {
  */
 export class Context {
     root: NodeWrapper | null;
+    /** Host roots committed beside `root`; they are not laid out. */
+    extraRoots = new Set<NodeWrapper>();
     config: Config;
     comp: any;
     wrappers: NodeWrapper[] = [];
@@ -1275,14 +1265,14 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             target.onUp.add(
                 (_, c, e) => {
                     const [x, y] = this.getCursorPosition(c as Cursor);
-                    this.onUp({x, y, e: e!});
+                    this.onUp({x, y, e: e!, source: c});
                 },
                 {id: 'onUp'}
             );
             target.onDown.add(
                 (_, c, e) => {
                     const [x, y] = this.getCursorPosition(c as Cursor);
-                    this.onDown({x, y, e: e!});
+                    this.onDown({x, y, e: e!, source: c});
                 },
                 {id: 'onDown'}
             );
@@ -1380,7 +1370,13 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         return target;
     }
 
-    emitEvent(eventName: string, x: number, y: number, e: Event): NodeWrapper | null {
+    emitEvent(
+        eventName: string,
+        x: number,
+        y: number,
+        e: Event,
+        source: unknown = DEFAULT_INPUT_SOURCE
+    ): NodeWrapper | null {
         const root = this.ctx?.root;
         if (!root) return null;
         const release = eventName === 'onUp';
@@ -1390,11 +1386,11 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             y,
             (w, inside) => {
                 if (this.ctx?.root !== root) return false;
-                if (release && !inside && !w.pressed) return false;
+                if (release && !inside && !w.pressedBy.has(source)) return false;
                 const event = w?.props[eventName];
                 if (event !== undefined) {
-                    if (eventName === 'onDown') w.pressed = true;
-                    if (release) w.pressed = false;
+                    if (eventName === 'onDown') w.pressedBy.add(source);
+                    if (release) w.pressedBy.delete(source);
                     event({x, y, e});
                     return true;
                 }
@@ -1456,13 +1452,13 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         return t;
     };
 
-    onDown = (e: {x: number; y: number; e: EventTypes}) => {
-        const t = this.emitEvent('onDown', e.x, e.y, e.e);
+    onDown = (e: {x: number; y: number; e: EventTypes; source?: unknown}) => {
+        const t = this.emitEvent('onDown', e.x, e.y, e.e, e.source);
         return t;
     };
 
-    onUp = (e: {x: number; y: number; e: EventTypes}) => {
-        const t = this.emitEvent('onUp', e.x, e.y, e.e);
+    onUp = (e: {x: number; y: number; e: EventTypes; source?: unknown}) => {
+        const t = this.emitEvent('onUp', e.x, e.y, e.e, e.source);
         return t;
     };
 
@@ -1474,7 +1470,17 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     onPointerDown(e: PointerEvent): NodeWrapper | null {
         /* Don't care about secondary pointers or non-left clicks */
         if (!e.isPrimary || e.button !== 0) return null;
-        return this.onDown(this._screenPointerEvent(e));
+        const target = this.onDown(this._screenPointerEvent(e));
+        /* Keep receiving the release when the pointer leaves the canvas while pressed */
+        if (target) {
+            const canvas = this.engine.canvas;
+            try {
+                canvas.setPointerCapture?.(e.pointerId);
+            } catch {
+                /* The pointer may already be gone (e.g. synthetic events) */
+            }
+        }
+        return target;
     }
 
     /** 'pointerup' event listener */
@@ -1524,6 +1530,9 @@ export abstract class ReactUiBase extends Component implements ReactComp {
  */
 let yoga: Yoga | null = null;
 
+/** Press source used when an event does not identify its cursor or pointer. */
+const DEFAULT_INPUT_SOURCE = Symbol('defaultInputSource');
+
 let yogaInitializationPromise: Promise<void> | null = null;
 
 export async function initializeRenderer(): Promise<Renderer> {
@@ -1550,11 +1559,6 @@ export async function initializeRenderer(): Promise<Renderer> {
             });
         },
         render(element: ReactNode, reactComp: ReactComp, callback?: () => void) {
-            if (getRootChildren(element).length > 1) {
-                throw new Error(
-                    'The renderer supports one root element; wrap multiple root siblings in a container.'
-                );
-            }
             if (context && context.comp !== reactComp) {
                 throw new Error(
                     'Unmount the renderer before rendering into another ReactComp.'
@@ -1583,6 +1587,9 @@ export async function initializeRenderer(): Promise<Renderer> {
                 reactComp.renderCallback();
                 callback?.();
             });
+            if (context.extraRoots.size > 0) {
+                throw new Error(MULTIPLE_ROOTS_MESSAGE);
+            }
         },
     };
     return renderer;

@@ -16,10 +16,13 @@ test('updates live text properties and releases a button when the pointer leaves
     await clickSceneLabel(page, 'Toggle');
 
     await expect.poll(async () => (await readScene(page)).labels).toContain('Updated');
-    const updatedText = await readScene(page, 'Updated');
-    expect(updatedText.alignment).toBe('Right');
-    expect(updatedText.wrapMode).toBe('Soft');
-    expect(updatedText.effect).toBe('Shadow');
+    /* Text changes during React's commit; alignment follows in the next layout pass */
+    await expect
+        .poll(async () => {
+            const {alignment, wrapMode, effect} = await readScene(page, 'Updated');
+            return {alignment, wrapMode, effect};
+        })
+        .toEqual({alignment: 'Right', wrapMode: 'Soft', effect: 'Shadow'});
 
     const canvas = page.locator('#canvas');
     const bounds = await canvas.boundingBox();

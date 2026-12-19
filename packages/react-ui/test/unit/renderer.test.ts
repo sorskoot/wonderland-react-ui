@@ -24,6 +24,7 @@ import {
 import {
     Alignment,
     Emitter,
+    Material,
     Mesh,
     MeshAttribute,
     Object3D,
@@ -68,6 +69,26 @@ describe('React reconciliation', () => {
             )
         ).toThrow(/one root element.*wrap multiple root siblings in a container/i);
         renderer.unmountRoot();
+    });
+
+    it('accepts composite trees that produce a single host root', async () => {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        const EffectOnly = () => null;
+        try {
+            renderer.render(
+                createElement(
+                    Fragment,
+                    null,
+                    createElement(EffectOnly),
+                    createElement('container', {width: 10})
+                ),
+                host.owner
+            );
+            expect(host.context.root!.props.width).toBe(10);
+        } finally {
+            renderer.unmountRoot();
+        }
     });
 
     it('replaces the single root when React commits a new keyed root', async () => {
@@ -317,6 +338,91 @@ describe('Screen input', () => {
         }
     });
 
+    it('releases only the presses of the input source that was released', async () => {
+        const host = createRenderHost();
+        const ui = new ScreenUI(mock<Prefab>());
+        const renderer = await initializeRenderer();
+        const upA = vi.fn();
+        const upB = vi.fn();
+        const tree = createElement(
+            'container',
+            {width: 200, height: 100, flexDirection: FlexDirection.Row},
+            createElement('container', {
+                width: 100,
+                height: 100,
+                onDown: vi.fn(),
+                onUp: upA,
+            }),
+            createElement('container', {
+                width: 100,
+                height: 100,
+                onDown: vi.fn(),
+                onUp: upB,
+            })
+        );
+        const left = {};
+        const right = {};
+        const e = new PointerEvent('pointerdown');
+        try {
+            renderer.render(tree, host.owner);
+            host.context.root!.node.calculateLayout(200, 100);
+            ui.setContext(host.context);
+
+            ui.onDown({x: 10, y: 10, e, source: left});
+            ui.onDown({x: 150, y: 10, e, source: right});
+            ui.onUp({x: 150, y: 10, e, source: right});
+            expect(upB).toHaveBeenCalledOnce();
+            expect(upA).not.toHaveBeenCalled();
+
+            ui.onUp({x: 500, y: 500, e, source: left});
+            expect(upA).toHaveBeenCalledOnce();
+            expect(upB).toHaveBeenCalledOnce();
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('captures the pointer when a screen-space press hits a node', async () => {
+        const host = createRenderHost();
+        const canvas = document.createElement('canvas');
+        vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+            new DOMRect(0, 0, 100, 100)
+        );
+        const capture = vi.fn();
+        canvas.setPointerCapture = capture;
+        const engine = mock<WonderlandEngine>({canvas, onResize: new Emitter()});
+        const ui = new ScreenUI(mock<Prefab>({engine}));
+        ui.space = UISpace.Screen;
+        const renderer = await initializeRenderer();
+        ui.init();
+        try {
+            renderer.render(
+                createElement('container', {width: 50, height: 50, onDown: vi.fn()}),
+                host.owner
+            );
+            host.context.root!.node.calculateLayout(100, 100);
+            ui.setContext(host.context);
+            ui.onActivate();
+
+            const press = (clientX: number) =>
+                canvas.dispatchEvent(
+                    new PointerEvent('pointerdown', {
+                        clientX,
+                        clientY: 10,
+                        isPrimary: true,
+                        pointerId: 7,
+                    })
+                );
+            press(80);
+            expect(capture).not.toHaveBeenCalled();
+            press(10);
+            expect(capture).toHaveBeenCalledWith(7);
+        } finally {
+            ui.onDeactivate();
+            renderer.unmountRoot();
+        }
+    });
+
     it.each([1, 2])(
         'handles offset-canvas pointer events at DPR %s only while active, including before a view is assigned',
         (dpr) => {
@@ -498,6 +604,24 @@ describe('Renderer', () => {
             expect(textComponent.wrapMode).toBe(TextWrapMode.None);
             expect(textComponent.effect).toBe(TextEffect.None);
             expect(textComponent.effectOffset).toEqual([0, 0]);
+        });
+
+        it('keeps the fallback text material when called without a context', () => {
+            const fallback = mock<Material>();
+            const textComponent = mock<TextComponent>({text: 'Same', material: fallback});
+            mockNodeWrapper.object.getComponent = vi.fn(() => textComponent);
+            mockNodeWrapper.props = {text: 'Same'};
+            mockContext.comp.textMaterial = fallback;
+            mockNodeWrapper.ctx = mockContext;
+
+            applyToYogaNode(
+                'text3d',
+                mockNodeWrapper.node,
+                {text: 'Same'},
+                mockNodeWrapper
+            );
+
+            expect(textComponent.material).toBe(fallback);
         });
 
         it('invalidates text measurement when font size, wrapping or material changes', () => {

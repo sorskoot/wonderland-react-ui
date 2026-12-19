@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Remove screen input listeners on deactivation, use canvas-relative pointer coordinates, and include nested layout offsets in world-space collider bounds.
 - Synchronize text properties on updates, invalidate measurements when font or wrapping inputs change, and keep rounded panel outlines aligned with fill geometry.
 - Ignore stale image loads after source changes or unmount, report texture load failures, and keep zero-progress fills hidden without a forced minimum width.
-- Release pressed buttons when a pointer exits or is cancelled, preserve keyed child moves, and report unsupported multiple root siblings clearly.
+- Release pressed buttons when a pointer exits the button or canvas or is cancelled (per XR controller in world space), preserve keyed child moves, and report unsupported multiple root host elements clearly.
 
 ### Change
 
