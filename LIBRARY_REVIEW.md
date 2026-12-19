@@ -8,6 +8,8 @@ The package build and all 27 existing unit tests passed. The **reproduced** find
 
 ## 1. What needs fixing
 
+**Resolution status:** The fixes below are implemented, with regression tests added before implementation. The package build and all 51 unit tests pass. A Playwright e2e regression spec is in place, but the e2e suite could not run because `examples/example_worldspace/deploy/index.html` is not present in this checkout.
+
 ### First: updates, teardown and input
 
 | Finding and evidence | Change and acceptance check |

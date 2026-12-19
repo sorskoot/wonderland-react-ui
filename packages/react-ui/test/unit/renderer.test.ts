@@ -1,5 +1,5 @@
 import {describe, it, expect, beforeEach, vi} from 'vitest';
-import {createElement, useState} from 'react';
+import {createElement, Fragment, useState} from 'react';
 import {
     applyLayoutToSceneGraph,
     applyToYogaNode,
@@ -12,10 +12,21 @@ import {
     UISpace,
 } from '../../js/renderer.js';
 import {mock} from 'vitest-mock-extended';
-import {Align, Config, Edge, FlexDirection, Node, PositionType, Yoga} from 'yoga-layout/load';
+import {
+    Align,
+    Config,
+    Edge,
+    FlexDirection,
+    Node,
+    PositionType,
+    Yoga,
+} from 'yoga-layout/load';
 import {
     Alignment,
     Emitter,
+    Material,
+    Mesh,
+    MeshAttribute,
     Object3D,
     Prefab,
     Scene,
@@ -43,6 +54,56 @@ function createRenderHost() {
 }
 
 describe('React reconciliation', () => {
+    it('rejects multiple root siblings with a clear single-root message', async () => {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        expect(() =>
+            renderer.render(
+                createElement(
+                    Fragment,
+                    null,
+                    createElement('container', {width: 10}),
+                    createElement('container', {width: 20})
+                ),
+                host.owner
+            )
+        ).toThrow(/one root element.*wrap multiple root siblings in a container/i);
+        renderer.unmountRoot();
+    });
+
+    it('accepts composite trees that produce a single host root', async () => {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        const EffectOnly = () => null;
+        try {
+            renderer.render(
+                createElement(
+                    Fragment,
+                    null,
+                    createElement(EffectOnly),
+                    createElement('container', {width: 10})
+                ),
+                host.owner
+            );
+            expect(host.context.root!.props.width).toBe(10);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('replaces the single root when React commits a new keyed root', async () => {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        renderer.render(createElement('container', {key: 'before', width: 10}), host.owner);
+        const previousRoot = host.context.root;
+
+        renderer.render(createElement('container', {key: 'after', width: 20}), host.owner);
+
+        expect(host.context.root).not.toBe(previousRoot);
+        expect(host.context.root!.props.width).toBe(20);
+        renderer.unmountRoot();
+    });
+
     it('applies changed layout styles and restores defaults when styles are removed', async () => {
         const renderer = await initializeRenderer();
         const host = createRenderHost();
@@ -85,7 +146,11 @@ describe('React reconciliation', () => {
             return createElement('container', {height});
         };
         const tree = (keys: string[]) =>
-            createElement('container', {}, keys.map((key) => createElement(Item, {key})));
+            createElement(
+                'container',
+                {},
+                keys.map((key) => createElement(Item, {key}))
+            );
         try {
             renderer.render(tree(['a', 'b', 'c']), host.owner, onRender);
             const root = host.context.root!;
@@ -169,6 +234,71 @@ describe('React reconciliation', () => {
             renderer.unmountRoot();
         }
     });
+
+    it('updates and recreates an outline when rounded panel geometry changes', () => {
+        let width = 100;
+        let height = 60;
+        const meshResources: Array<{
+            mesh: Mesh;
+            positions: {set: ReturnType<typeof vi.fn>};
+        }> = [];
+        const engine = mock<WonderlandEngine>();
+        engine.meshes.create = vi.fn(({vertexCount}: {vertexCount: number}) => {
+            const positions = {set: vi.fn(), get: vi.fn()};
+            const mesh = {
+                vertexCount,
+                attribute: vi.fn((attribute: MeshAttribute) =>
+                    attribute === MeshAttribute.Position ? positions : undefined
+                ),
+                update: vi.fn(),
+            } as unknown as Mesh;
+            meshResources.push({mesh, positions});
+            return mesh;
+        });
+
+        const fill = {mesh: null as Mesh | null, material: null};
+        const border = {mesh: null as Mesh | null, material: null, active: false};
+        const meshObject = mock<Object3D>({isDestroyed: false});
+        meshObject.getComponent = vi.fn((_type: unknown, index?: number) =>
+            index === 1 ? border : fill
+        );
+        const object = mock<Object3D>({isDestroyed: false});
+        object.findByNameDirect = vi.fn(() => [meshObject]);
+        const yogaNode = mock<Node>();
+        yogaNode.getComputedWidth = vi.fn(() => width);
+        yogaNode.getComputedHeight = vi.fn(() => height);
+        const wrapper = mock<NodeWrapper>();
+        wrapper.tag = 'roundedRectangle';
+        wrapper.node = yogaNode;
+        wrapper.object = object;
+        wrapper.parent = null;
+        wrapper.children = [];
+        wrapper.dirty = true;
+        wrapper.props = {
+            borderSize: 2,
+            rounding: 12,
+            resolution: 4,
+            material: mock(),
+            borderMaterial: mock(),
+        };
+        const context = mock<Context>();
+        context.comp = mock<ReactComp>();
+        context.comp.object = mock<Object3D>();
+        context.comp.engine = engine;
+        context.comp.scaling = [1, 1];
+
+        applyLayoutToSceneGraph(wrapper, context, true);
+        const borderPositions = meshResources[1].positions;
+        const initialWrites = borderPositions.set.mock.calls.length;
+
+        width = 120;
+        applyLayoutToSceneGraph(wrapper, context, true);
+        expect(borderPositions.set.mock.calls.length).toBeGreaterThan(initialWrites);
+
+        wrapper.props.resolution = 6;
+        expect(() => applyLayoutToSceneGraph(wrapper, context, true)).not.toThrow();
+        expect(border.mesh).not.toBe(meshResources[1].mesh);
+    });
 });
 
 describe('Screen input', () => {
@@ -208,49 +338,145 @@ describe('Screen input', () => {
         }
     });
 
-    it('handles offset-canvas pointer events only while active, including before a view is assigned', () => {
+    it('releases only the presses of the input source that was released', async () => {
+        const host = createRenderHost();
+        const ui = new ScreenUI(mock<Prefab>());
+        const renderer = await initializeRenderer();
+        const upA = vi.fn();
+        const upB = vi.fn();
+        const tree = createElement(
+            'container',
+            {width: 200, height: 100, flexDirection: FlexDirection.Row},
+            createElement('container', {
+                width: 100,
+                height: 100,
+                onDown: vi.fn(),
+                onUp: upA,
+            }),
+            createElement('container', {
+                width: 100,
+                height: 100,
+                onDown: vi.fn(),
+                onUp: upB,
+            })
+        );
+        const left = {};
+        const right = {};
+        const e = new PointerEvent('pointerdown');
+        try {
+            renderer.render(tree, host.owner);
+            host.context.root!.node.calculateLayout(200, 100);
+            ui.setContext(host.context);
+
+            ui.onDown({x: 10, y: 10, e, source: left});
+            ui.onDown({x: 150, y: 10, e, source: right});
+            ui.onUp({x: 150, y: 10, e, source: right});
+            expect(upB).toHaveBeenCalledOnce();
+            expect(upA).not.toHaveBeenCalled();
+
+            ui.onUp({x: 500, y: 500, e, source: left});
+            expect(upA).toHaveBeenCalledOnce();
+            expect(upB).toHaveBeenCalledOnce();
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('captures the pointer when a screen-space press hits a node', async () => {
+        const host = createRenderHost();
         const canvas = document.createElement('canvas');
         vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
-            new DOMRect(100, 50, 300, 200)
+            new DOMRect(0, 0, 100, 100)
         );
-        const removeListener = vi.spyOn(canvas, 'removeEventListener');
+        const capture = vi.fn();
+        canvas.setPointerCapture = capture;
         const engine = mock<WonderlandEngine>({canvas, onResize: new Emitter()});
         const ui = new ScreenUI(mock<Prefab>({engine}));
         ui.space = UISpace.Screen;
-        ui.dpr = 2;
+        const renderer = await initializeRenderer();
         ui.init();
-        const onClick = vi.spyOn(ui, 'onClick');
-        const onMove = vi.spyOn(ui, 'onMove');
-        const onDown = vi.spyOn(ui, 'onDown');
-        const onUp = vi.spyOn(ui, 'onUp');
-        const dispatch = (type: string, isPrimary = true) => {
-            const event = new PointerEvent(type, {clientX: 115, clientY: 60, isPrimary});
-            canvas.dispatchEvent(event);
-            return event;
-        };
+        try {
+            renderer.render(
+                createElement('container', {width: 50, height: 50, onDown: vi.fn()}),
+                host.owner
+            );
+            host.context.root!.node.calculateLayout(100, 100);
+            ui.setContext(host.context);
+            ui.onActivate();
 
-        ui.onActivate();
-        for (const [type, handler] of [
-            ['click', onClick],
-            ['pointermove', onMove],
-            ['pointerdown', onDown],
-            ['pointerup', onUp],
-        ] as const) {
-            const event = dispatch(type);
-            expect(handler).toHaveBeenCalledWith({x: 30, y: 20, e: event});
+            const press = (clientX: number) =>
+                canvas.dispatchEvent(
+                    new PointerEvent('pointerdown', {
+                        clientX,
+                        clientY: 10,
+                        isPrimary: true,
+                        pointerId: 7,
+                    })
+                );
+            press(80);
+            expect(capture).not.toHaveBeenCalled();
+            press(10);
+            expect(capture).toHaveBeenCalledWith(7);
+        } finally {
+            ui.onDeactivate();
+            renderer.unmountRoot();
         }
-        dispatch('pointerdown', false);
-        expect(onDown).toHaveBeenCalledOnce();
-
-        ui.onDeactivate();
-        expect(removeListener).toHaveBeenCalledWith('click', ui.callbacks.click, {capture: true});
-        dispatch('click');
-        expect(onClick).toHaveBeenCalledOnce();
-        ui.onActivate();
-        dispatch('click');
-        expect(onClick).toHaveBeenCalledTimes(2);
-        ui.onDeactivate();
     });
+
+    it.each([1, 2])(
+        'handles offset-canvas pointer events at DPR %s only while active, including before a view is assigned',
+        (dpr) => {
+            const canvas = document.createElement('canvas');
+            vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
+                new DOMRect(100, 50, 300, 200)
+            );
+            const removeListener = vi.spyOn(canvas, 'removeEventListener');
+            const engine = mock<WonderlandEngine>({canvas, onResize: new Emitter()});
+            const ui = new ScreenUI(mock<Prefab>({engine}));
+            ui.space = UISpace.Screen;
+            ui.dpr = dpr;
+            ui.init();
+            const onClick = vi.spyOn(ui, 'onClick');
+            const onMove = vi.spyOn(ui, 'onMove');
+            const onDown = vi.spyOn(ui, 'onDown');
+            const onUp = vi.spyOn(ui, 'onUp');
+            const dispatch = (type: string, isPrimary = true) => {
+                const event = new PointerEvent(type, {
+                    clientX: 115,
+                    clientY: 60,
+                    isPrimary,
+                });
+                canvas.dispatchEvent(event);
+                return event;
+            };
+
+            ui.onActivate();
+            for (const [type, handler] of [
+                ['click', onClick],
+                ['pointermove', onMove],
+                ['pointerdown', onDown],
+                ['pointerup', onUp],
+            ] as const) {
+                const event = dispatch(type);
+                expect(handler).toHaveBeenCalledWith({x: 15 * dpr, y: 10 * dpr, e: event});
+            }
+            dispatch('pointerdown', false);
+            expect(onDown).toHaveBeenCalledOnce();
+            dispatch('pointercancel');
+            expect(onUp).toHaveBeenCalledTimes(2);
+
+            ui.onDeactivate();
+            expect(removeListener).toHaveBeenCalledWith('click', ui.callbacks.click, {
+                capture: true,
+            });
+            dispatch('click');
+            expect(onClick).toHaveBeenCalledOnce();
+            ui.onActivate();
+            dispatch('click');
+            expect(onClick).toHaveBeenCalledTimes(2);
+            ui.onDeactivate();
+        }
+    );
 });
 
 describe('Renderer', () => {
@@ -340,6 +566,90 @@ describe('Renderer', () => {
             expect(textComp.wrapMode).toBe(TextWrapMode.Soft);
             expect(textComp.effect).toBe(TextEffect.Shadow);
             expect(textComp.effectOffset).toEqual([0.1, -0.1]);
+        });
+
+        it('updates reused text component properties and restores their defaults', () => {
+            const wrapper = mockNodeWrapper;
+            const object = wrapper.object;
+            const textComponent = mock<TextComponent>({
+                text: 'Old text',
+                alignment: Alignment.Left,
+                effect: TextEffect.Shadow,
+                effectOffset: [0.1, -0.1],
+                wrapMode: TextWrapMode.Soft,
+            });
+            object.getComponent = vi.fn(() => textComponent);
+            object.setScalingLocal = vi.fn();
+            wrapper.node.getComputedWidth = vi.fn(() => 100);
+            mockContext.comp.scaling = [1, 1];
+            wrapper.props = {
+                text: 'Updated',
+                textAlign: 'right',
+                textWrap: 'clip',
+                textEffect: 'none',
+                textEffectOffset: [0, 0],
+            };
+
+            applyTextLayout(wrapper, object, mockContext);
+
+            expect(textComponent.text).toBe('Updated');
+            expect(textComponent.alignment).toBe(Alignment.Right);
+            expect(textComponent.wrapMode).toBe(TextWrapMode.Clip);
+            expect(textComponent.effect).toBe(TextEffect.None);
+            expect(textComponent.effectOffset).toEqual([0, 0]);
+
+            wrapper.props = {};
+            applyTextLayout(wrapper, object, mockContext);
+            expect(textComponent.alignment).toBe(Alignment.Left);
+            expect(textComponent.wrapMode).toBe(TextWrapMode.None);
+            expect(textComponent.effect).toBe(TextEffect.None);
+            expect(textComponent.effectOffset).toEqual([0, 0]);
+        });
+
+        it('keeps the fallback text material when called without a context', () => {
+            const fallback = mock<Material>();
+            const textComponent = mock<TextComponent>({text: 'Same', material: fallback});
+            mockNodeWrapper.object.getComponent = vi.fn(() => textComponent);
+            mockNodeWrapper.props = {text: 'Same'};
+            mockContext.comp.textMaterial = fallback;
+            mockNodeWrapper.ctx = mockContext;
+
+            applyToYogaNode(
+                'text3d',
+                mockNodeWrapper.node,
+                {text: 'Same'},
+                mockNodeWrapper
+            );
+
+            expect(textComponent.material).toBe(fallback);
+        });
+
+        it('invalidates text measurement when font size, wrapping or material changes', () => {
+            const textComponent = mock<TextComponent>({text: 'Same'});
+            mockNodeWrapper.object.getComponent = vi.fn(() => textComponent);
+            mockNodeWrapper.props = {
+                text: 'Same',
+                fontSize: 20,
+                textWrap: 'none',
+                material: mock(),
+            };
+            const markDirty = vi.fn();
+            mockNodeWrapper.node.markDirty = markDirty;
+
+            applyToYogaNode(
+                'text3d',
+                mockNodeWrapper.node,
+                {
+                    text: 'Same',
+                    fontSize: 30,
+                    textWrap: 'soft',
+                    material: mock(),
+                },
+                mockNodeWrapper,
+                mockContext
+            );
+
+            expect(markDirty).toHaveBeenCalledOnce();
         });
 
         it('updates and resets alignment on an existing text component', () => {

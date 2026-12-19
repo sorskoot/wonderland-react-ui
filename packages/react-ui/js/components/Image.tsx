@@ -1,5 +1,5 @@
 import {Object3D, Texture} from '@wonderlandengine/api';
-import React, {forwardRef, useContext, useMemo} from 'react';
+import React, {forwardRef, useContext, useLayoutEffect, useMemo} from 'react';
 import {MaterialContext, FlatMaterial} from './component-types.js';
 import {Panel, PanelProps} from './Panel.js';
 
@@ -30,12 +30,41 @@ export const Image = forwardRef<
     React.PropsWithChildren<{src: string | Texture} & PanelProps>
 >((props, ref) => {
     const context = useContext(MaterialContext);
-    const mat = props.material ?? useMemo(() => context.panelMaterialTextured?.clone(), []);
-    const texture =
-        typeof props.src === 'string'
-            ? useMemo(() => mat!.engine.textures.load(props.src as string), [props.src])
-            : Promise.resolve(props.src);
-    texture.then((t) => ((mat as unknown as FlatMaterial).flatTexture = t));
+    const clonedMaterial = useMemo(
+        () => context.panelMaterialTextured?.clone(),
+        [context.panelMaterialTextured]
+    );
+    const mat = props.material ?? clonedMaterial;
+
+    useLayoutEffect(() => {
+        if (!mat) {
+            throw new Error(
+                'Image requires a textured material from props or MaterialContext.'
+            );
+        }
+
+        let cancelled = false;
+        const texture =
+            typeof props.src === 'string'
+                ? mat.engine.textures.load(props.src)
+                : Promise.resolve(props.src);
+        texture.then(
+            (loadedTexture) => {
+                if (!cancelled) {
+                    (mat as unknown as FlatMaterial).flatTexture = loadedTexture;
+                }
+            },
+            (error: unknown) => {
+                if (!cancelled) {
+                    console.error(`Failed to load image texture "${props.src}".`, error);
+                }
+            }
+        );
+
+        return () => {
+            cancelled = true;
+        };
+    }, [mat, props.src]);
 
     return (
         <Panel {...props} material={mat} ref={ref}>
