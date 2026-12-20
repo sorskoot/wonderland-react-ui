@@ -37,7 +37,7 @@ From the repo root:
 
 - `npm run bootstrap` — install the library workspace (does not install the examples).
 - `npm run build` — `tsc` the library into `packages/react-ui/dist`.
-- `npm run test:unit` — the library's unit tests.
+- `npm run test:unit` — the library's unit tests; `npm run test:types` — the JSX type tests.
 - `build:examples` (runs the demo's `build:wl`) and `update-reactui` run inside `examples/demo`
   via `npm --prefix`; `build-all`, `build:dev` and `build-all:dev` chain them after the library
   build. They need the demo installed first (`npm --prefix examples/demo ci`).
@@ -53,8 +53,8 @@ From `packages/react-ui/`:
 - `npm run test:ci` — build + unit tests.
 
 The tests need Node `^20.19.0 || >=22.12.0` (vite 7 via vitest 3; happy-dom 18 needs >=20).
-CI (`.github/workflows/npm-build.yml`) runs `npm ci`, `npm run build` and `npm run test:unit`
-on Node 22. The
+CI (`.github/workflows/npm-build.yml`) runs `npm ci`, `npm run build`, `npm run test:types` and
+`npm run test:unit` on Node 22. The
 GitHub Pages workflow packages `examples/demo/ReactUi_worldspace.wlp` with the editor Docker image and runs
 `npm run test:e2e` against it before deploying.
 
@@ -137,10 +137,12 @@ Nearly all logic is in `packages/react-ui/js/renderer.ts`:
   `TextComponent.getBoundingBox()`.
 
 Intrinsic host tags: `container`, `mesh`, `roundedRectangle`, `nineSlice`, `text3d` (not
-`text`, which collides with SVG). The `JSX` declarations in `js/jsx.d.ts` and
-`component-types.ts` don't take effect (module-local / no `React.JSX` augmentation), so JSX like
-`<text3d/>` fails to type-check: emit host tags with `React.createElement('tag', ...)`, as every
-component does. The public components in `js/components/*.tsx` wrap these tags: Panel,
+`text`, which collides with SVG). `HostElements` in `renderer-types.ts` types them for JSX by
+augmenting both `React.JSX` (automatic runtime, `@types/react` 18.2.8+ and 19) and the global
+`JSX` namespace (older types); `test/types/` checks this with `npm run test:types` (tsc only,
+also in CI). The components still emit host tags with `React.createElement('tag', ...)`. Panel
+and Panel9Slice log a one-time warning (`components/warn.ts`) when they have no material from
+props or `MaterialContext`. The public components in `js/components/*.tsx` wrap these tags: Panel,
 Panel9Slice and Image clone context materials when no material is passed; Text and Image
 **mutate** a caller-supplied material (`setColor`, `flatTexture`) rather than cloning it;
 Container/Row/Column/Plane neither clone nor color; Button keeps hover/active state.

@@ -18,7 +18,8 @@
         "prepack": "npm run build",
         "test:unit": "vitest --run",
         "test:unit:watch": "vitest",
-        "test:ci": "npm run build && npm run test:unit"
+        "test:types": "tsc -p test/types",
+        "test:ci": "npm run build && npm run test:types && npm run test:unit"
     },
     "files": [
         "dist/**/*.d.ts",

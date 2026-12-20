@@ -12,10 +12,19 @@ import {
     type WonderlandEngine,
 } from '@wonderlandengine/api';
 import {mock} from 'vitest-mock-extended';
-import {Button, Image, MaterialContext, ProgressBar, Text} from '../../js/components.js';
+import {
+    Button,
+    Image,
+    MaterialContext,
+    Panel,
+    Panel9Slice,
+    ProgressBar,
+    Text,
+} from '../../js/components.js';
 import {ReactComp, ReactUiBase, initializeRenderer} from '../../js/renderer.js';
 import {buildRoundedRectangleMeshProps} from '../../js/helpers/mesh-helpers.js';
 import {Display} from 'yoga-layout/load';
+import {resetWarnings} from '../../js/components/warn.js';
 
 function createSceneObject() {
     const components = new Map<unknown, any[]>();
@@ -111,6 +120,43 @@ async function waitFor(predicate: () => boolean) {
 describe('Component regressions', () => {
     afterEach(() => {
         vi.restoreAllMocks();
+    });
+
+    it('warns once when panels have no material, and not when one is available', async () => {
+        const renderer = await initializeRenderer();
+        const owner = createOwner();
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const material = {clone: vi.fn(() => ({setColor: vi.fn()}))};
+        resetWarnings();
+        try {
+            renderer.render(
+                createElement(
+                    'container',
+                    {},
+                    createElement(Panel, {width: 10}),
+                    createElement(Panel, {width: 20}),
+                    createElement(Panel, {
+                        width: 20,
+                        material: material as unknown as Material,
+                    }),
+                    createElement(
+                        MaterialContext.Provider,
+                        {value: {panelMaterial: material as unknown as Material}},
+                        createElement(Panel, {width: 30})
+                    )
+                ),
+                owner
+            );
+            expect(warn).toHaveBeenCalledOnce();
+            expect(warn.mock.calls[0][0]).toMatch(/^Panel has no material/);
+
+            renderer.render(createElement(Panel9Slice, {width: 10}), owner);
+            expect(warn).toHaveBeenCalledTimes(2);
+            expect(warn.mock.calls[1][0]).toMatch(/^Panel9Slice has no material/);
+        } finally {
+            renderer.unmountRoot();
+            resetWarnings();
+        }
     });
 
     it('keeps Image hooks stable when the source changes type and material', async () => {
