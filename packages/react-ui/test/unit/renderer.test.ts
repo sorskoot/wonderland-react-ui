@@ -506,6 +506,39 @@ describe('Layout pass', () => {
                 renderer.unmountRoot();
             }
         });
+
+        it('recreates a destroyed text object before Yoga measures it', async () => {
+            const renderer = await initializeRenderer();
+            const {host, measure} = createTextHost();
+            try {
+                renderer.render(tree('Hello'), host.owner);
+                Object.assign(host.owner, {
+                    ctx: host.context,
+                    space: UISpace.Screen,
+                    width: 1000,
+                    height: 100,
+                    viewportChanged: false,
+                });
+                ReactUiBase.prototype.updateLayout.call(host.owner);
+                const text = host.context.root!.children[0];
+                const height = text.node.getComputedHeight();
+                expect(height).toBeGreaterThan(0);
+
+                /* A destroyed object has no text component to measure with. */
+                const destroyed = text.object;
+                destroyed.isDestroyed = true;
+                destroyed.getComponent = vi.fn(() => null);
+                text.node.markDirty();
+                measure.mockClear();
+                ReactUiBase.prototype.updateLayout.call(host.owner);
+
+                expect(text.object).not.toBe(destroyed);
+                expect(measure).toHaveBeenCalled();
+                expect(text.node.getComputedHeight()).toBe(height);
+            } finally {
+                renderer.unmountRoot();
+            }
+        });
     });
 
     it('marks moved children dirty so their objects are reattached', async () => {

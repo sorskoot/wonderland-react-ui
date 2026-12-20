@@ -1141,6 +1141,15 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         }
 
         debug('updateLayout', this.width, this.height);
+        /* Yoga measures text through its scene object, so recreate missing or destroyed
+         * objects before calculating layout; nodes with healthy objects are left alone. */
+        for (const w of this.ctx.wrappers) {
+            if (!w.object || w.object.isDestroyed) {
+                w.object = null;
+                applyToYogaNode(w.tag, w.node, w.props, w);
+                w.dirty = true;
+            }
+        }
         this.ctx.root.node.calculateLayout(
             this.width ?? 100,
             this.height ?? 100,

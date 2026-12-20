@@ -133,8 +133,9 @@ Nearly all logic is in `packages/react-ui/js/renderer.ts`:
   that are `dirty` (set when props change or a child moves, cleared by the pass), have a
   missing or destroyed object, or that Yoga reports a new layout for (always the root);
   `viewportChanged` forces every node and is cleared after the pass. `applyToYogaNode` runs
-  only when props change (create/commit); it creates a missing object eagerly and otherwise
-  leaves scene changes to this pass. Text nodes use a Yoga measure function backed by
+  when props change (create/commit) and, before `calculateLayout`, for nodes whose object is
+  missing or destroyed (text is measured through its object); it creates a missing object
+  eagerly and otherwise leaves scene changes to this pass. Text nodes use a Yoga measure function backed by
   `TextComponent.getBoundingBox()`; it only returns the size (writing it into the node's
   style would dirty the tree on every pass), and `applyToYogaNode` calls `markDirty()` when
   text, font size, wrapping or material change.
