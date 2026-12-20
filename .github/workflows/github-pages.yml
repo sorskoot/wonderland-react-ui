@@ -27,6 +27,10 @@ jobs:
                   npm ci --fund=false --no-audit
             - name: Build @wonderlandengine/react-ui Package
               run: npm run build
+            - name: Create the component index
+              # The Editor regenerates js/index.js (gitignored) on every package run; if the
+              # file is missing it copies a template that the Docker image doesn't ship.
+              run: touch examples/demo/js/index.js
             - name: Build Worldspace Example Project
               run: /usr/local/bin/entrypoint.sh WonderlandEditor --windowless --package --project examples/demo/ReactUi_worldspace.wlp --output ./public/
               env:
