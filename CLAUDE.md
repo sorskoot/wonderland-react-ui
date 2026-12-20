@@ -130,11 +130,14 @@ Nearly all logic is in `packages/react-ui/js/renderer.ts`:
   `prepareUpdate` skips updates when `propsEqual`.
 - **Layout pass**: `updateLayout()` → Yoga `calculateLayout` → `applyLayoutToSceneGraph`
   positions objects and builds meshes per tag. It visits the whole tree but updates only nodes
-  that are `dirty` (set when props change or a child moves, cleared by the pass) or that Yoga
-  reports a new layout for (always the root); `viewportChanged` forces every node and is
-  cleared after the pass. `applyToYogaNode` creates a missing object eagerly and otherwise
+  that are `dirty` (set when props change or a child moves, cleared by the pass), have a
+  missing or destroyed object, or that Yoga reports a new layout for (always the root);
+  `viewportChanged` forces every node and is cleared after the pass. `applyToYogaNode` runs
+  only when props change (create/commit); it creates a missing object eagerly and otherwise
   leaves scene changes to this pass. Text nodes use a Yoga measure function backed by
-  `TextComponent.getBoundingBox()`.
+  `TextComponent.getBoundingBox()`; it only returns the size (writing it into the node's
+  style would dirty the tree on every pass), and `applyToYogaNode` calls `markDirty()` when
+  text, font size, wrapping or material change.
 
 Intrinsic host tags: `container`, `mesh`, `roundedRectangle`, `nineSlice`, `text3d` (not
 `text`, which collides with SVG). The `JSX` declarations in `js/jsx.d.ts` and
