@@ -1,5 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
-import {clickSceneLabel, openWorldspaceExample, readScene} from './scene';
+import {clickSceneLabel, demoProject, openExample, readScene} from './scene';
 
 test.beforeEach(async ({page}) => {
     // Keep the last presented frame readable. Otherwise the compositor can capture a
@@ -40,14 +40,18 @@ async function expectCanvasScreenshot(page: Page, name: string) {
     await expect(page.locator('#canvas')).toHaveScreenshot(name);
 }
 
-test('initial worldspace UI matches the baseline', async ({page}) => {
-    await openWorldspaceExample(page);
-    await expectCanvasScreenshot(page, 'worldspace-initial.png');
+test('initial UI matches the baseline', async ({page}) => {
+    await openExample(page);
+    await expectCanvasScreenshot(page, `${demoProject()}-initial.png`);
 });
 
-test('worldspace UI after adding an item matches the baseline', async ({page}) => {
-    await openWorldspaceExample(page);
+test('UI after adding an item matches the baseline', async ({page}) => {
+    test.fixme(
+        test.info().project.name === 'orthographic_worldspace',
+        'Cursor rays are wrong for orthographic views (WonderlandEngine/components#77)'
+    );
+    await openExample(page);
     await clickSceneLabel(page, 'Add Item');
     await expect.poll(async () => (await readScene(page)).labels).toContain('Element 2');
-    await expectCanvasScreenshot(page, 'worldspace-added-item.png');
+    await expectCanvasScreenshot(page, `${demoProject()}-added-item.png`);
 });

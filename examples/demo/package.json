@@ -7,11 +7,12 @@
     "module": "entries/worldspace/index.js",
     "scripts": {
         "bootstrap": "npm install --workspaces=false",
-        "build:wl": "npm run build:wl:worldspace && npm run build:wl:screenspace && npm run build:wl:orthographic_worldspace && npm run build:wl:orthographic_screenspace",
+        "build:wl": "npm run build:wl:worldspace && npm run build:wl:screenspace && npm run build:wl:orthographic_worldspace && npm run build:wl:orthographic_screenspace && npm run build:wl:worldspace_physx",
         "build:wl:worldspace": "wonderland-editor --package --windowless --project ReactUi_worldspace.wlp --output deploy/worldspace",
         "build:wl:screenspace": "wonderland-editor --package --windowless --project ReactUi_screenspace.wlp --output deploy/screenspace",
         "build:wl:orthographic_worldspace": "wonderland-editor --package --windowless --project ReactUi_orthographic_worldspace.wlp --output deploy/orthographic_worldspace",
         "build:wl:orthographic_screenspace": "wonderland-editor --package --windowless --project ReactUi_orthographic_screenspace.wlp --output deploy/orthographic_screenspace",
+        "build:wl:worldspace_physx": "wonderland-editor --package --windowless --project ReactUi_worldspace_physx.wlp --output deploy/worldspace_physx",
         "update-reactui": "npm update @wonderlandengine/react-ui --workspaces=false"
     },
     "keywords": [

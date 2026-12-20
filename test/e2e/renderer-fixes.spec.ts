@@ -2,6 +2,15 @@ import {expect, test} from '@playwright/test';
 import {openScenario} from './scenario';
 import {clickSceneLabel, readScene} from './scene';
 
+// The Cursor in @wonderlandengine/components casts every ray from the camera position
+// with a perspective unprojection, so clicks miss the UI under an orthographic camera.
+test.beforeEach(({}, testInfo) => {
+    test.fixme(
+        testInfo.project.name === 'orthographic_worldspace',
+        'Cursor rays are wrong for orthographic views (WonderlandEngine/components#77)'
+    );
+});
+
 test('updates live text properties and releases a button when the pointer leaves it', async ({
     page,
 }) => {

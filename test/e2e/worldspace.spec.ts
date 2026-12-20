@@ -1,11 +1,20 @@
 import {expect, test} from '@playwright/test';
-import {clickSceneLabel, openWorldspaceExample, readScene} from './scene';
+import {clickSceneLabel, openExample, readScene} from './scene';
+
+// The Cursor in @wonderlandengine/components casts every ray from the camera position
+// with a perspective unprojection, so clicks miss the UI under an orthographic camera.
+test.beforeEach(({}, testInfo) => {
+    test.fixme(
+        testInfo.project.name === 'orthographic_worldspace',
+        'Cursor rays are wrong for orthographic views (WonderlandEngine/components#77)'
+    );
+});
 
 test('adding an item through the Wonderland canvas updates the scene', async ({page}) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
 
-    await openWorldspaceExample(page);
+    await openExample(page);
     const labels = async () => (await readScene(page)).labels;
     expect(await labels()).not.toContain('Element 2');
 
@@ -15,7 +24,7 @@ test('adding an item through the Wonderland canvas updates the scene', async ({p
 });
 
 test('adding multiple items appends each new item in order', async ({page}) => {
-    await openWorldspaceExample(page);
+    await openExample(page);
     const labels = async () => (await readScene(page)).labels;
 
     await clickSceneLabel(page, 'Add Item');
@@ -36,7 +45,7 @@ test('adding multiple items appends each new item in order', async ({page}) => {
 });
 
 test('removing an item leaves the other items in the scene', async ({page}) => {
-    await openWorldspaceExample(page);
+    await openExample(page);
     const labels = async () => (await readScene(page)).labels;
 
     await clickSceneLabel(page, 'Remove');

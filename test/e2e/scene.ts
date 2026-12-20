@@ -1,4 +1,4 @@
-import {expect, type Page} from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
 import type {
     Alignment,
     Object3D,
@@ -21,11 +21,28 @@ declare global {
     }
 }
 
+/** The demo project under test: `ReactUi_<name>.wlp`, the Playwright project's name. */
+export function demoProject() {
+    return test.info().project.name;
+}
+
 export function readScene(page: Page, clickLabel?: string, occurrence = 0) {
     return page.evaluate(
         ({label, labelOccurrence}) => {
             const engine = window.WL;
-            const root = engine?.scene.findByName('ReactUI', true)[0];
+            // The object carrying the react-ui component; projects name it differently.
+            const findUi = (objects: Object3D[]): Object3D | undefined => {
+                for (const object of objects) {
+                    if (object.getComponent('react-ui')) {
+                        return object;
+                    }
+                    const found = findUi(object.children);
+                    if (found) {
+                        return found;
+                    }
+                }
+            };
+            const root = engine && findUi(engine.scene.children);
             if (!engine || !root) {
                 return {
                     labels: [],
@@ -68,8 +85,14 @@ export function readScene(page: Page, clickLabel?: string, occurrence = 0) {
 
             // Project the center of the 3D label into canvas CSS pixels for a real mouse click.
             const [left, bottom, right, top] = target.getBoundingBoxForText(target.text);
+            // transformPointWorld applies rotation and translation only, so scale first.
+            const [scale] = target.object.getScalingWorld();
             const world = target.object.transformPointWorld(
-                new Float32Array([(left + right) / 2, (bottom + top) / 2, 0])
+                new Float32Array([
+                    ((left + right) / 2) * scale,
+                    ((bottom + top) / 2) * scale,
+                    0,
+                ])
             );
             const [x, y, z] = view.object.transformPointInverseWorld(world);
             const m = view.projectionMatrix;
@@ -113,7 +136,7 @@ export async function clickSceneLabel(page: Page, label: string, occurrence = 0)
     await canvas.click({position: settled.position});
 }
 
-export async function openWorldspaceExample(page: Page) {
+export async function openExample(page: Page) {
     await page.goto('/');
     await expect(page.locator('#canvas')).toBeVisible();
     await expect
