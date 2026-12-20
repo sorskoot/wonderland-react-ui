@@ -301,6 +301,142 @@ describe('React reconciliation', () => {
     });
 });
 
+describe('Layout pass', () => {
+    /* Every node the pass updates resets its object's transform first. */
+    function resetCounts(wrappers: NodeWrapper[]) {
+        return wrappers.map(
+            (w) =>
+                (w.object.resetPositionRotation as ReturnType<typeof vi.fn>).mock.calls
+                    .length
+        );
+    }
+
+    async function renderTree() {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        renderer.render(
+            createElement(
+                'container',
+                {width: 100, flexDirection: FlexDirection.Row},
+                createElement(
+                    'container',
+                    {width: 40},
+                    createElement('container', {height: 10})
+                ),
+                createElement('container', {width: 30})
+            ),
+            host.owner
+        );
+        const context = host.context;
+        const root = context.root!;
+        const [left, right] = root.children;
+        const leaf = left.children[0];
+        root.node.calculateLayout(100, 100);
+        applyLayoutToSceneGraph(root, context);
+        return {
+            renderer,
+            context,
+            root,
+            nodes: [root, left, leaf, right],
+            left,
+            leaf,
+            right,
+        };
+    }
+
+    it('updates no node when nothing changed since the last pass', async () => {
+        const {renderer, context, root, nodes} = await renderTree();
+        try {
+            const before = resetCounts(nodes);
+            root.node.calculateLayout(100, 100);
+            applyLayoutToSceneGraph(root, context);
+
+            /* Yoga always reports a new layout for the root it calculated from. */
+            expect(resetCounts(nodes).slice(1)).toEqual(before.slice(1));
+            expect(nodes.every((n) => !n.dirty)).toBe(true);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('updates a deep node whose props changed below clean ancestors, and only it', async () => {
+        const {renderer, context, root, nodes, leaf} = await renderTree();
+        try {
+            const before = resetCounts(nodes);
+            /* A prop that doesn't affect layout, as commitUpdate would apply it. */
+            applyToYogaNode(leaf.tag, leaf.node, {...leaf.props, z: 2}, leaf);
+            expect(leaf.dirty).toBe(true);
+            root.node.calculateLayout(100, 100);
+
+            applyLayoutToSceneGraph(root, context);
+            const after = resetCounts(nodes);
+            expect(after.map((count, i) => count - before[i]).slice(1)).toEqual([0, 1, 0]);
+            expect(leaf.dirty).toBe(false);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('updates the nodes whose layout changed', async () => {
+        const {renderer, context, root, nodes, left, right} = await renderTree();
+        try {
+            const before = resetCounts(nodes);
+            applyToYogaNode(left.tag, left.node, {...left.props, width: 60}, left);
+            root.node.calculateLayout(100, 100);
+            applyLayoutToSceneGraph(root, context);
+
+            const changed = resetCounts(nodes).map((count, i) => count - before[i] > 0);
+            /* left resized, its stretched leaf with it, and right moved. */
+            expect(changed.slice(1)).toEqual([true, true, true]);
+            expect(right.node.getComputedLeft()).toBe(60);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('updates every node when forced, as after a viewport change', async () => {
+        const {renderer, context, root, nodes} = await renderTree();
+        try {
+            const before = resetCounts(nodes);
+            applyLayoutToSceneGraph(root, context, true);
+            expect(resetCounts(nodes).map((count, i) => count - before[i])).toEqual([
+                1, 1, 1, 1,
+            ]);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('marks moved children dirty so their objects are reattached', async () => {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        const tree = (keys: string[]) =>
+            createElement(
+                'container',
+                {},
+                keys.map((key) => createElement('container', {key, height: 10}))
+            );
+        try {
+            renderer.render(tree(['a', 'b']), host.owner);
+            const root = host.context.root!;
+            const [a] = root.children;
+            root.node.calculateLayout(100, 100);
+            applyLayoutToSceneGraph(root, host.context);
+            expect(a.dirty).toBe(false);
+
+            renderer.render(tree(['b', 'a']), host.owner);
+            expect(root.children[1]).toBe(a);
+            expect(a.dirty).toBe(true);
+            root.node.calculateLayout(100, 100);
+            applyLayoutToSceneGraph(root, host.context);
+            expect(a.dirty).toBe(false);
+            expect(a.object.parent).toBe(root.object);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+});
+
 describe('Screen input', () => {
     class ScreenUI extends ReactUiBase {
         render() {
