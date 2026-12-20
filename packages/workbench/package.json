@@ -1,0 +1,45 @@
+{
+    "name": "@wonderlandengine/react-ui-workbench",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Preview, inspect and edit @wonderlandengine/react-ui components rendered by Wonderland Engine.",
+    "type": "module",
+    "bin": {
+        "react-ui-workbench": "./bin/react-ui-workbench.mjs"
+    },
+    "types": "./index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./index.d.ts"
+        }
+    },
+    "files": [
+        "bin/**",
+        "src/**",
+        "client/**",
+        "index.d.ts",
+        "editor-plugin/**"
+    ],
+    "scripts": {
+        "test:unit": "vitest --run"
+    },
+    "license": "MIT",
+    "prettier": "@wonderlandengine/prettier-config",
+    "peerDependencies": {
+        "@wonderlandengine/react-ui": ">=0.3.0",
+        "react": "18.3.0"
+    },
+    "dependencies": {
+        "esbuild": "^0.25.5",
+        "typescript": "^5.8.3",
+        "@wonderlandengine/editor-api": "^1.5.2"
+    },
+    "optionalDependencies": {
+        "playwright-core": "^1.56.1"
+    },
+    "devDependencies": {
+        "vitest": "^3.2.4"
+    },
+    "main": "./editor-plugin/index.mjs",
+    "wonderlandengine": {}
+}

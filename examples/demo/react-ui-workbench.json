@@ -1,0 +1,5 @@
+{
+    "deploy": "deploy/screenspace",
+    "entry": "entries/screenspace/index.js",
+    "stories": ["js"]
+}

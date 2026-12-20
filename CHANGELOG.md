@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [???]
 
+### Added
+
+- `@wonderlandengine/react-ui/devtools`: find mounted UI roots, replace what they render, and map layout boxes to world space, for tools such as the new React UI Workbench (`packages/workbench`).
+- `ReactUiBase.rerender()` renders the tree again from `render()`.
+- `ReactUiBase` removes `react-ui-preview` children when it starts: stand-ins the workbench's Wonderland Editor plugin adds so a UI can be placed in the editor.
+- With the development build of react-reconciler, React DevTools can now edit props and state (the renderer reported itself as a production build).
+
 ### Fixed
 
 - Update text alignment on reused components when React props change or are removed.

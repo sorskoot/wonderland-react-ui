@@ -19,6 +19,7 @@ import type {YogaNodeProps, ReactComp, TextProps} from './renderer-types.js';
 import {Object3D, TextComponent, TextWrapMode, Font} from '@wonderlandengine/api';
 
 import {propsEqual} from './helpers/props-helpers.js';
+import {_notifyLayout, _registerRoot, _renderElement, _unregisterRoot} from './devtools.js';
 import {version as reactVersion} from 'react';
 import {
     COLLIDER_THICKNESS,
@@ -1169,6 +1170,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         }
 
         this.needsUpdate = false;
+        _notifyLayout(this);
     }
 
     init() {
@@ -1194,6 +1196,11 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     }
 
     async start() {
+        /* Stand-ins the editor plugin of @wonderlandengine/react-ui-workbench adds, so
+         * the UI can be placed in Wonderland Editor; the real UI replaces them. */
+        for (const child of this.object.findByNameDirect(PREVIEW_OBJECT_NAME)) {
+            child.destroy();
+        }
         if (this.space == UISpace.Screen) {
             this._viewComponent = this.engine.scene.activeViews[0];
             /* Reparent to main view */
@@ -1207,7 +1214,23 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         const renderer = await initializeRenderer();
         if (this._destroyed) return;
         this.renderer = renderer;
-        this.renderer.render(this.render(), this);
+        this.renderer.render(
+            _renderElement(this, () => this.render()),
+            this
+        );
+        _registerRoot(this);
+    }
+
+    /**
+     * Render the tree again by calling {@link render}, e.g. after state outside React
+     * changed. Does nothing before {@link start} mounted the tree.
+     */
+    rerender() {
+        if (!this.renderer || this._destroyed) return;
+        this.renderer.render(
+            _renderElement(this, () => this.render()),
+            this
+        );
     }
 
     update(dt: number | undefined = undefined) {
@@ -1345,6 +1368,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
 
     override onDestroy(): void {
         this._destroyed = true;
+        _unregisterRoot(this);
         this.renderer?.unmountRoot();
         this.renderer = undefined;
         this.ctx = null;
@@ -1561,10 +1585,23 @@ export abstract class ReactUiBase extends Component implements ReactComp {
  */
 let yoga: Yoga | null = null;
 
+/** Name of the editor preview objects that {@link ReactUiBase} removes on start. */
+export const PREVIEW_OBJECT_NAME = 'react-ui-preview';
+
 /** Press source used when an event does not identify its cursor or pointer. */
 const DEFAULT_INPUT_SOURCE = Symbol('defaultInputSource');
 
 let yogaInitializationPromise: Promise<void> | null = null;
+
+/* Bundlers replace `process.env.NODE_ENV`; without one, `process` may not exist. */
+declare const process: {env: {NODE_ENV?: string}} | undefined;
+function isDevelopmentBuild(): boolean {
+    try {
+        return process!.env.NODE_ENV !== 'production';
+    } catch {
+        return false;
+    }
+}
 
 export async function initializeRenderer(): Promise<Renderer> {
     if (!yoga) {
@@ -1609,8 +1646,10 @@ export async function initializeRenderer(): Promise<Renderer> {
                 );
                 reactComp.setContext(context);
                 reconcilerInstance.injectIntoDevTools({
-                    bundleType: 0,
-                    version: '0.2.1',
+                    /* 1 lets React DevTools edit props and state; only the
+                     * development build of react-reconciler supports that. */
+                    bundleType: isDevelopmentBuild() ? 1 : 0,
+                    version: '0.3.0',
                     rendererPackageName: 'wonderlandengine/react-ui',
                 });
             }

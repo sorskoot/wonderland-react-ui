@@ -10,8 +10,15 @@ renderer turns layout results into Wonderland `Object3D`s with mesh/text compone
 
 Layout:
 
-- `packages/react-ui/` — the published library and the only npm workspace (all source and tests
-  live here).
+- `packages/react-ui/` — the published library (all its source and tests live here).
+- `packages/workbench/` — `@wonderlandengine/react-ui-workbench` (private, the second npm
+  workspace): a dev server that serves a packaged project but replaces its JS bundle with the
+  project's entry point plus an inspector client, to render `*.ui.tsx` stories with mock data
+  (`src/server.mjs`, `client/`); `react-ui-workbench capture` photographs world-space UIs
+  headless (`src/capture.mjs`, `client/capture.ts`); its `main` is a Wonderland Editor plugin
+  (`editor-plugin/index.mjs`) that adds those pictures as `react-ui-preview` quads. See its
+  README. `tools/vscode-react-ui-workbench/` is a dependency-free VS Code extension around it
+  (not a workspace).
 - `examples/demo/` — one standalone npm project (own lockfile; **not** a workspace, removed in
   c5c45ba; don't re-add it) holding five Wonderland Editor projects that consume the library via
   `file:../../packages/react-ui` and share `assets/`, `static/`, `cache/` and `js/react-ui.tsx`:
@@ -35,9 +42,11 @@ Layout:
 
 From the repo root:
 
-- `npm run bootstrap` — install the library workspace (does not install the examples).
+- `npm run bootstrap` — install the workspaces (does not install the examples).
+- `npm run workbench` — the workbench on `examples/demo` (`react-ui-workbench.json` there:
+  needs `deploy/screenspace` packaged; `--deploy <dir>` points elsewhere).
 - `npm run build` — `tsc` the library into `packages/react-ui/dist`.
-- `npm run test:unit` — the library's unit tests.
+- `npm run test:unit` — every workspace's unit tests (library and workbench).
 - `build:examples` (runs the demo's `build:wl`) and `update-reactui` run inside `examples/demo`
   via `npm --prefix`; `build-all`, `build:dev` and `build-all:dev` chain them after the library
   build. They need the demo installed first (`npm --prefix examples/demo ci`).
@@ -146,7 +155,9 @@ pure helpers (positioning, mesh transforms, text, prop comparison) are in `js/he
 the main unit-test targets.
 
 Package exports: `.` → `dist/index.js` (renderer + utils), `./components` →
-`dist/components.js`. A new component needs a re-export from `js/components.ts`; a new
+`dist/components.js`, `./devtools` → `dist/devtools.js` (root registry, render override,
+layout-to-world helpers for tools; `ReactUiBase` registers in `start()`, notifies after each
+layout pass, and destroys `react-ui-preview` children before mounting). A new component needs a re-export from `js/components.ts`; a new
 top-level entry point needs an `exports` entry in `packages/react-ui/package.json` (`files`
 already globs `dist/**`). Source imports use explicit `.js` extensions (NodeNext).
 

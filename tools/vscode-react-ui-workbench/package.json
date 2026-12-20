@@ -1,0 +1,50 @@
+{
+    "name": "react-ui-workbench",
+    "displayName": "Wonderland React UI Workbench",
+    "description": "Preview, inspect and edit @wonderlandengine/react-ui components, rendered by Wonderland Engine, inside VS Code.",
+    "version": "0.1.0",
+    "publisher": "wonderlandengine",
+    "private": true,
+    "license": "MIT",
+    "engines": {
+        "vscode": "^1.85.0"
+    },
+    "categories": [
+        "Visualization",
+        "Other"
+    ],
+    "main": "./extension.js",
+    "activationEvents": [
+        "workspaceContains:**/react-ui-workbench.json",
+        "onLanguage:typescriptreact"
+    ],
+    "contributes": {
+        "commands": [
+            {
+                "command": "reactUiWorkbench.open",
+                "title": "Open React UI Workbench",
+                "category": "React UI"
+            },
+            {
+                "command": "reactUiWorkbench.stop",
+                "title": "Stop React UI Workbench",
+                "category": "React UI"
+            }
+        ],
+        "configuration": {
+            "title": "React UI Workbench",
+            "properties": {
+                "reactUiWorkbench.deploy": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Packaged project directory, relative to the project root. Empty: from react-ui-workbench.json, else 'deploy'."
+                },
+                "reactUiWorkbench.nodePath": {
+                    "type": "string",
+                    "default": "node",
+                    "description": "Node.js executable used to run the workbench server."
+                }
+            }
+        }
+    }
+}

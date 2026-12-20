@@ -9,7 +9,8 @@
     "module": "dist/index.js",
     "exports": {
         ".": "./dist/index.js",
-        "./components": "./dist/components.js"
+        "./components": "./dist/components.js",
+        "./devtools": "./dist/devtools.js"
     },
     "scripts": {
         "build": "tsc",
