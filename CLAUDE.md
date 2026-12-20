@@ -12,11 +12,24 @@ Layout:
 
 - `packages/react-ui/` — the published library and the only npm workspace (all source and tests
   live here).
-- `examples/example_worldspace/`, `examples/example_screenspace/` — Wonderland Editor projects
-  (`.wlp`) that consume the library via `file:../../packages/react-ui`. They are **not**
-  workspaces (removed in c5c45ba; don't re-add them): each is a standalone npm project with its
-  own lockfile. `wonderland-editor` is the bin of each example's own `@wonderlandengine/cli`
-  devDependency, which then locates the installed `WonderlandEditor`.
+- `examples/demo/` — one standalone npm project (own lockfile; **not** a workspace, removed in
+  c5c45ba; don't re-add it) holding five Wonderland Editor projects that consume the library via
+  `file:../../packages/react-ui` and share `assets/`, `static/`, `cache/` and `js/react-ui.tsx`:
+  `ReactUi_worldspace.wlp`, `ReactUi_screenspace.wlp` (perspective, with VR) and
+  `ReactUi_orthographic_worldspace.wlp`, `ReactUi_orthographic_screenspace.wlp` (orthographic
+  view, orbital camera, UI pipelines with depth function `always`), plus
+  `ReactUi_worldspace_physx.wlp` (world space with PhysX enabled). `react-ui.tsx` gives the
+  panel a fixed size in screen space, because there the root spans the canvas.
+  - Each project has its own entry point, `entries/<name>/index.js`, outside the components'
+    source path `js/`: the Editor rewrites the `wle:auto-*` blocks of an entry point inside `js/`
+    for whichever project it packages. It also regenerates an unused `js/index.js` component
+    index on every package run (gitignored).
+  - `npm run build:wl` packages all five into `deploy/<name>/`; `build:wl:<name>` packages one.
+  - `wonderland-editor` is the bin of the project's own `@wonderlandengine/cli` devDependency,
+    which then locates the installed `WonderlandEditor`.
+  - The projects are in Wonderland Engine 1.6.1 format, matching `@wonderlandengine/api` 1.6.x.
+    To upgrade them, open each `.wlp` in the Editor window and save it (File > Save): packaging
+    and `--windowless` runs migrate the project only in memory and never write it back.
 
 ## Commands
 
@@ -28,7 +41,7 @@ From the repo root:
   broken: they select `-w examples*`, which matches no workspace ("No workspaces found").
 
 To build an example (same order as `.github/workflows/github-pages.yml`): root `npm run
-bootstrap` and `npm run build`, then inside the example `npm run bootstrap` and `npm run build:wl`.
+bootstrap` and `npm run build`, then inside `examples/demo` `npm run bootstrap` and `npm run build:wl` (or `build:wl:<name>`).
 
 From `packages/react-ui/`:
 
@@ -39,24 +52,27 @@ From `packages/react-ui/`:
 
 The tests need Node `^20.19.0 || >=22.12.0` (vite 7 via vitest 3; happy-dom 18 needs >=20).
 CI (`.github/workflows/npm-build.yml`) only runs `npm ci && npm run build` on Node 22. The
-GitHub Pages workflow packages `example_worldspace` with the editor Docker image and runs
+GitHub Pages workflow packages `examples/demo/ReactUi_worldspace.wlp` with the editor Docker image and runs
 `npm run test:e2e` against it before deploying.
 
 `web-test-runner.config.js` exists (symlinks the Wonderland `deploy` folder, looks for
 `test/**/*.test.js`), but there is no script for it and no such tests currently.
 
-Browser tests (Playwright, `test/e2e/`) run the packaged `example_worldspace` in headless
-Chromium with software WebGL (SwiftShader): they click **Add Item**/**Remove** on the canvas and
+Browser tests (Playwright, `test/e2e/`) run every demo project packaged into
+`examples/demo/deploy/<name>`, each as a Playwright project named `<name>` on its own port
+(`--project=<name>` selects one), in headless Chromium with software WebGL (SwiftShader): they click **Add Item**/**Remove** on the canvas and
 check Wonderland's live scene, plus visual regression tests against the baselines in
-`test/e2e/__screenshots__` (one shared set for every OS; up to 100 differing pixels allowed).
+`test/e2e/__screenshots__` (`<name>-*.png`; one shared set for every OS; up to 100 differing
+pixels allowed). The click tests are `fixme` for `orthographic_worldspace`: the components'
+`Cursor` casts rays as if the view were perspective (WonderlandEngine/components#77).
 They cover desktop interactions, not WebXR. From the repo root, with Node 20+ and a signed-in
 Wonderland Editor installed:
 
 ```sh
 npm ci
 npm run build
-npm --prefix examples/example_worldspace ci
-npm --prefix examples/example_worldspace run build:wl
+npm --prefix examples/demo ci
+npm --prefix examples/demo run build:wl
 npx playwright install chromium
 npm run test:e2e
 ```
@@ -64,8 +80,10 @@ npm run test:e2e
 - Rebuild the library and repackage the example after changing source. If the CLI can't find the
   Editor, set `WONDERLAND_EDITOR_PATH` to its executable.
 - Only packaging needs the Editor: to test an existing package, set `WLE_DEPLOY_DIR` to the
-  directory containing its `index.html` (the GitHub Pages workflow does this and only deploys if
-  the tests pass).
+  directory containing its `index.html` and `WLE_PROJECT` to its name (default `worldspace`; the
+  GitHub Pages workflow does this and only deploys if the tests pass).
+- The PhysX project needs its Cursors' `rayCastMode` set to `physx`: with PhysX enabled,
+  `ReactUi` (`rayCastMode` auto) creates a PhysX collider that a collision-mode Cursor misses.
 - **When a visual change is intended**, run `npm run test:e2e:update`, check the new images in
   `test/e2e/__screenshots__`, and commit them.
 - Under SwiftShader, Wonderland keeps its loading screen until the canvas is resized, so the

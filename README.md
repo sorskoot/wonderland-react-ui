@@ -60,7 +60,8 @@ We are grateful for contributions!
 
 ## Browser tests
 
-Playwright runs the packaged worldspace example in headless Chromium with software WebGL. It
+Playwright runs each packaged demo project (perspective and orthographic, world and screen space,
+and world space with PhysX) in headless Chromium with software WebGL. It
 clicks **Add Item** and **Remove** on the canvas and checks Wonderland's live scene, including
 repeated additions and preserving the other list items when removing one. There are no engine
 mocks, fixed click coordinates, or headset requirements. These tests cover desktop interactions,
@@ -84,24 +85,27 @@ From the repository root, with Node.js 20+ and a signed-in Wonderland Editor ins
 ```sh
 npm ci
 npm run build
-npm --prefix examples/example_worldspace ci
-npm --prefix examples/example_worldspace run build:wl
+npm --prefix examples/demo ci
+npm --prefix examples/demo run build:wl
 npx playwright install chromium
 npm run test:e2e
 ```
 
-Rebuild React UI and repackage the example after changing source. If the CLI can't find the
+`build:wl` packages all projects; `build:wl:<name>` packages one, and Playwright tests whichever
+are packaged (`--project=<name>` picks one). Rebuild React UI and repackage after changing source. If the CLI can't find the
 Editor, set `WONDERLAND_EDITOR_PATH` to its executable. On Linux, use
 `npx playwright install --with-deps chromium` to install browser system dependencies too.
 
 Only packaging needs the Editor. To test an existing package, set `WLE_DEPLOY_DIR` to the
-directory containing its `index.html` and run Playwright. The GitHub Pages workflow does this
+directory containing its `index.html` (and `WLE_PROJECT` to its name if it isn't `worldspace`)
+and run Playwright. The GitHub Pages workflow does this
 with the artifact from its existing Wonderland packaging job and only deploys if the test passes.
 
 ### Reproducing a bug with TSX
 
-Package the worldspace scene once. For scenario tests, Playwright intercepts the request for
-`ReactUi-bundle.js` and serves an in-memory esbuild bundle from the editor's `js/index.js`.
+Package the scenes once. For scenario tests, Playwright intercepts the request for the project's
+`ReactUi_<name>-bundle.js` and serves an in-memory esbuild bundle from the editor's
+`entries/<name>/index.js`.
 It substitutes a test component for the `ReactUi` registration and imports React UI from
 the workspace source. The browser still loads the packaged API, runtime, scene, and materials.
 No test code is added to the deployed example.

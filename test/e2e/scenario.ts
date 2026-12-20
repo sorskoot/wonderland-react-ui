@@ -1,10 +1,11 @@
 import {resolve} from 'node:path';
 import {expect, type Page} from '@playwright/test';
 import {build} from 'esbuild';
-import {readScene} from './scene';
+import {demoProject, readScene} from './scene';
 
 export async function openScenario(page: Page, name: string, initialLabel: string) {
-    const entry = resolve('examples/example_worldspace/js/index.js');
+    const project = demoProject();
+    const entry = resolve(`examples/demo/entries/${project}/index.js`);
     const {outputFiles} = await build({
         entryPoints: [entry],
         bundle: true,
@@ -24,7 +25,7 @@ export async function openScenario(page: Page, name: string, initialLabel: strin
                 name: 'scenario-host',
                 setup(build) {
                     // Replace only the component imported by the editor's bootstrap.
-                    build.onResolve({filter: /^\.\/react-ui\.tsx$/}, ({importer}) => {
+                    build.onResolve({filter: /\/js\/react-ui\.tsx$/}, ({importer}) => {
                         if (importer === entry) {
                             return {path: resolve('test/e2e/scenarios', `${name}.tsx`)};
                         }
@@ -34,7 +35,7 @@ export async function openScenario(page: Page, name: string, initialLabel: strin
         ],
     });
 
-    await page.route('**/ReactUi-bundle.js*', (route) =>
+    await page.route(`**/ReactUi_${project}-bundle.js*`, (route) =>
         route.fulfill({contentType: 'text/javascript', body: outputFiles[0].text})
     );
     await page.goto('/');

@@ -15,7 +15,7 @@
             "translation": [
                 -3.2591099,
                 1.8000135,
-                1.7569212
+                1.7569211
             ],
             "rotation": [
                 0.0,
@@ -46,10 +46,10 @@
                 1.1920928955078125e-7
             ],
             "rotation": [
-                -0.7072496,
+                -0.7072495,
                 0.0,
                 0.0,
-                0.7069638
+                0.7069637
             ],
             "scaling": [
                 4.0,
@@ -165,7 +165,7 @@
             ],
             "rotation": [
                 0.0,
-                -0.4789528,
+                -0.4789527,
                 0.0,
                 0.8778405
             ],
@@ -179,15 +179,15 @@
                     "type": "react-ui",
                     "react-ui": {
                         "textMaterial": "80",
-                        "space": "screen",
+                        "space": "world",
                         "panelMaterial": "26",
                         "panelMaterialSecondary": "22",
                         "panelMaterialSecondaryHovered": "77",
-                        "width": 450,
+                        "width": 600,
                         "height": 900,
                         "borderMaterial": "22",
                         "panelSecondaryHovered": [
-                            0.4862744,
+                            0.4862743,
                             0.0,
                             0.3315511,
                             1.0
@@ -195,20 +195,17 @@
                         "panelSecondary": [
                             0.317647,
                             0.0,
-                            0.2165777,
+                            0.2165776,
                             1.0
                         ],
                         "panelSecondaryActive": [
-                            0.4862744,
+                            0.4862743,
                             0.0,
                             0.3315511,
                             1.0
                         ],
                         "panelMaterialTextured": "7",
-                        "nineSliceTexture": "88",
-                        "manualHeight": 1080.0,
-                        "manualWidth": 1080.0,
-                        "scalingMode": "FixedHeight"
+                        "nineSliceTexture": "88"
                     }
                 }
             ]
@@ -367,9 +364,9 @@
             "name": "Panels",
             "Phong": {
                 "diffuseColor": [
-                    0.1529411,
+                    0.152941,
                     0.7882353,
-                    0.5411764,
+                    0.5411763,
                     1.0
                 ],
                 "specularColor": [
@@ -381,7 +378,7 @@
                 "ambientColor": [
                     0.0,
                     0.2352941,
-                    0.1437908,
+                    0.1437907,
                     1.0
                 ]
             },
@@ -409,9 +406,9 @@
             "name": "Border",
             "Phong": {
                 "diffuseColor": [
-                    0.1529411,
+                    0.152941,
                     0.7882353,
-                    0.5411764,
+                    0.5411763,
                     1.0
                 ],
                 "specularColor": [
@@ -423,7 +420,7 @@
                 "ambientColor": [
                     0.0,
                     0.2352941,
-                    0.1437908,
+                    0.1437907,
                     1.0
                 ]
             },
@@ -544,123 +541,15 @@
                 "name": "Color.frag",
                 "file": "default"
             }
-        },
-        "103": {
-            "link": {
-                "name": "lib\\Color.glsl",
-                "file": "default"
-            }
-        },
-        "104": {
-            "link": {
-                "name": "lib\\Compatibility.glsl",
-                "file": "default"
-            }
-        },
-        "105": {
-            "link": {
-                "name": "lib\\CoordinateSystems.glsl",
-                "file": "default"
-            }
-        },
-        "106": {
-            "link": {
-                "name": "lib\\GI.glsl",
-                "file": "default"
-            }
-        },
-        "107": {
-            "link": {
-                "name": "lib\\Inputs.glsl",
-                "file": "default"
-            }
-        },
-        "108": {
-            "link": {
-                "name": "lib\\Lights.glsl",
-                "file": "default"
-            }
-        },
-        "109": {
-            "link": {
-                "name": "lib\\Materials.glsl",
-                "file": "default"
-            }
-        },
-        "110": {
-            "link": {
-                "name": "lib\\Math.glsl",
-                "file": "default"
-            }
-        },
-        "111": {
-            "link": {
-                "name": "lib\\MorphTargets.glsl",
-                "file": "default"
-            }
-        },
-        "112": {
-            "link": {
-                "name": "lib\\Packing.glsl",
-                "file": "default"
-            }
-        },
-        "113": {
-            "link": {
-                "name": "lib\\PhysicalBSDF.glsl",
-                "file": "default"
-            }
-        },
-        "114": {
-            "link": {
-                "name": "lib\\Quaternion.glsl",
-                "file": "default"
-            }
-        },
-        "115": {
-            "link": {
-                "name": "lib\\SkyProcedural.glsl",
-                "file": "default"
-            }
-        },
-        "116": {
-            "link": {
-                "name": "lib\\Slug.frag.glsl",
-                "file": "default"
-            }
-        },
-        "117": {
-            "link": {
-                "name": "lib\\Slug.vert.glsl",
-                "file": "default"
-            }
-        },
-        "118": {
-            "link": {
-                "name": "lib\\Surface.glsl",
-                "file": "default"
-            }
-        },
-        "119": {
-            "link": {
-                "name": "lib\\Textures.glsl",
-                "file": "default"
-            }
-        },
-        "120": {
-            "link": {
-                "name": "lib\\Uniforms.glsl",
-                "file": "default"
-            }
         }
     },
     "settings": {
         "project": {
-            "name": "ReactUi_example_screenspace",
+            "name": "ReactUi_worldspace",
             "version": [
                 1,
-                4,
-                7
+                6,
+                1
             ]
         },
         "xr": {
@@ -677,27 +566,25 @@
         },
         "scripting": {
             "application": {
-                "output": "ReactUi_example_screenspace-bundle.js",
+                "output": "ReactUi_worldspace-bundle.js",
                 "bundling": "esbuild",
-                "esbuildFlags": "--format=esm",
-                "entryPoint": "js/index.js"
+                "esbuildFlags": "--format=esm --target=es2022",
+                "entryPoint": "entries/worldspace/index.js"
             },
             "libraryPaths": [
                 "/js/lib/"
             ],
             "components": {
                 "sourcePaths": [
-                    "js/",
-                    "../js"
+                    "js/"
                 ],
                 "bundling": "none"
             },
-            "esbuildFlagsEditor": " --bundle"
+            "esbuildFlagsEditor": "",
+            "materialDefinitions": "",
+            "materialDefinitions": ""
         },
         "rendering": {
-            "hdr": {
-                "exposure": 1.5
-            },
             "environment": {
                 "bakingMode": "sky",
                 "material": null
@@ -904,14 +791,17 @@
             "link": {
                 "name": "DejaVuSans.ttf",
                 "file": "default"
-            }
+            },
+            "outline": false
         }
     },
     "languages": {},
     "files": {
         "89": {
             "fileName": "assets/9-slice-texture.png",
-            "importerName": ""
+            "importerName": "",
+            "colorSpace": "srgb",
+            "importSecondaryUVLegacy": true
         }
     },
     "morphTargets": {},
@@ -1024,8 +914,15 @@
                 "name": "lib\\Uniforms.glsl",
                 "file": "default"
             }
+        },
+        "19": {
+            "link": {
+                "name": "lib\\VertexAttributes.glsl",
+                "file": "default"
+            }
         }
     },
     "probeVolumeScenarios": {},
-    "plugins": {}
+    "plugins": {},
+    "audioClips": {}
 }

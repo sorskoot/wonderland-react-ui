@@ -1,7 +1,7 @@
 import {Texture} from '@wonderlandengine/api';
 import {property} from '@wonderlandengine/api/decorators.js';
 
-import {Align, FlexDirection, Justify, ReactUiBase} from '@wonderlandengine/react-ui';
+import {Align, FlexDirection, Justify, ReactUiBase, UISpace} from '@wonderlandengine/react-ui';
 import {
     Column,
     Panel,
@@ -37,6 +37,12 @@ const App = (props: {comp: ReactUi}) => {
         'This is a 9-slice. It is a texture that can be stretched and scaled without losing quality. It is used for UI elements like panels and buttons.'
     );
 
+    /* In screen space the root spans the canvas, so give the panel a fixed size. */
+    const panelSize =
+        comp.space === UISpace.Screen
+            ? {margin: 100, width: 450, height: 900}
+            : {width: '80%' as const};
+
     const theme = {
         colors: {
             background: comp.panelSecondary,
@@ -56,13 +62,11 @@ const App = (props: {comp: ReactUi}) => {
         <MaterialContext.Provider value={props.comp}>
             <ThemeContext.Provider value={theme}>
                 <Panel
-                    margin={100}
                     material={props.comp.panelMaterial}
                     rounding={100}
                     resolution={10}
                     borderSize={2}
-                    width={450}
-                    height={900}
+                    {...panelSize}
                 >
                     <Column padding="8%" width="100%" rowGap={20} height="100%">
                         <ProgressBar
@@ -85,7 +89,14 @@ const App = (props: {comp: ReactUi}) => {
                             }}
                             padding={20}
                         >
-                            <Text fontSize={24}>Add Item</Text>
+                            <Text
+                                textEffect="shadow"
+                                textEffectColor="#888888"
+                                textEffectOffset={[0.07, -0.07]}
+                                fontSize={28}
+                            >
+                                Add Item
+                            </Text>
                         </Button>
                         {list.map((label, i) => (
                             <Row

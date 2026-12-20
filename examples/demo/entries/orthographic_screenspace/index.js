@@ -13,10 +13,10 @@
 
 /* wle:auto-imports:start */
 import {Cursor} from '@wonderlandengine/components';
-import {InputProfile} from '@wonderlandengine/components';
 import {MouseLookComponent} from '@wonderlandengine/components';
+import {OrbitalCamera} from '@wonderlandengine/components';
 import {WasdControlsComponent} from '@wonderlandengine/components';
-import {ReactUi} from './react-ui.tsx';
+import {ReactUi} from './../../js/react-ui.tsx';
 /* wle:auto-imports:end */
 
 import { loadRuntime } from '@wonderlandengine/api';
@@ -24,15 +24,18 @@ import * as API from '@wonderlandengine/api'; // Deprecated: Backward compatibil
 
 /* wle:auto-constants:start */
 const Constants = {
-    ProjectName: 'ReactUi_example_screenspace',
+    ProjectName: 'ReactUi_orthographic_screenspace',
     RuntimeBaseName: 'WonderlandRuntime',
     WebXRRequiredFeatures: ['local',],
     WebXROptionalFeatures: ['local','hand-tracking','hit-test',],
 };
 const RuntimeOptions = {
+    webgl2: true,
+    webgpu: false,
     physx: false,
     loader: false,
     xrFramebufferScaleFactor: 1,
+    loadUncompressedImagesAsBitmap: false,
     xrOfferSession: {
         mode: 'auto',
         features: Constants.WebXRRequiredFeatures,
@@ -81,8 +84,8 @@ if (document.readyState === 'loading') {
 
 /* wle:auto-register:start */
 engine.registerComponent(Cursor);
-engine.registerComponent(InputProfile);
 engine.registerComponent(MouseLookComponent);
+engine.registerComponent(OrbitalCamera);
 engine.registerComponent(WasdControlsComponent);
 engine.registerComponent(ReactUi);
 /* wle:auto-register:end */
