@@ -2,6 +2,7 @@
 import {useRef} from 'react';
 import type {Material, Mesh, Object3D, Texture} from '@wonderlandengine/api';
 import {Align, FlexDirection} from '../../js/index.js';
+import type {HostElements, TextProps} from '../../js/index.js';
 import {Panel, Text} from '../../js/components.js';
 
 declare const material: Material;
@@ -50,3 +51,7 @@ export function RejectsWrongProps() {
         </container>
     );
 }
+
+/* HostElements is part of the public entry point. */
+export const textProps: HostElements['text3d'] = {text: 'Hi', fontSize: 12};
+export const sameProps: TextProps = textProps;

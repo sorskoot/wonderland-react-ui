@@ -60,7 +60,10 @@ export const Panel = forwardRef<Object3D, React.PropsWithChildren<PanelProps>>(
             (bmat as unknown as FlatMaterial).setColor(
                 parseColor(props.borderColor ?? 'fff', tempColor)
             );
-        if (!props.material && !mat) warnMissingMaterial('Panel', 'panelMaterial');
+        /* The border is drawn on its own, so a border-only panel is still visible. */
+        const hasFill = props.material ?? mat;
+        const hasBorder = (props.borderSize ?? 0) !== 0 && (props.borderMaterial ?? bmat);
+        if (!hasFill && !hasBorder) warnMissingMaterial('Panel', 'panelMaterial');
 
         return React.createElement(
             'roundedRectangle',

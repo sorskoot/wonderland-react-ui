@@ -150,6 +150,18 @@ describe('Component regressions', () => {
             expect(warn).toHaveBeenCalledOnce();
             expect(warn.mock.calls[0][0]).toMatch(/^Panel has no material/);
 
+            /* A border-only panel is visible, so it doesn't warn. */
+            resetWarnings();
+            renderer.render(
+                createElement(Panel, {
+                    width: 10,
+                    borderSize: 2,
+                    borderMaterial: material as unknown as Material,
+                }),
+                owner
+            );
+            expect(warn).toHaveBeenCalledOnce();
+
             renderer.render(createElement(Panel9Slice, {width: 10}), owner);
             expect(warn).toHaveBeenCalledTimes(2);
             expect(warn.mock.calls[1][0]).toMatch(/^Panel9Slice has no material/);

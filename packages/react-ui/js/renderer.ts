@@ -37,6 +37,7 @@ export type {
     MeshProps,
     NineSliceProps,
     ReactComp,
+    HostElements,
 } from './renderer-types.js';
 
 /* These are used by props */
