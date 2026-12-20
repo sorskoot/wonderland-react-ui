@@ -37,8 +37,10 @@ From the repo root:
 
 - `npm run bootstrap` — install the library workspace (does not install the examples).
 - `npm run build` — `tsc` the library into `packages/react-ui/dist`.
-- `build:dev`, `build:examples`, `build-all`, `build-all:dev` and `update-reactui` are currently
-  broken: they select `-w examples*`, which matches no workspace ("No workspaces found").
+- `npm run test:unit` — the library's unit tests.
+- `build:examples` (runs the demo's `build:wl`) and `update-reactui` run inside `examples/demo`
+  via `npm --prefix`; `build-all`, `build:dev` and `build-all:dev` chain them after the library
+  build. They need the demo installed first (`npm --prefix examples/demo ci`).
 
 To build an example (same order as `.github/workflows/github-pages.yml`): root `npm run
 bootstrap` and `npm run build`, then inside `examples/demo` `npm run bootstrap` and `npm run build:wl` (or `build:wl:<name>`).
@@ -51,7 +53,8 @@ From `packages/react-ui/`:
 - `npm run test:ci` — build + unit tests.
 
 The tests need Node `^20.19.0 || >=22.12.0` (vite 7 via vitest 3; happy-dom 18 needs >=20).
-CI (`.github/workflows/npm-build.yml`) only runs `npm ci && npm run build` on Node 22. The
+CI (`.github/workflows/npm-build.yml`) runs `npm ci`, `npm run build` and `npm run test:unit`
+on Node 22. The
 GitHub Pages workflow packages `examples/demo/ReactUi_worldspace.wlp` with the editor Docker image and runs
 `npm run test:e2e` against it before deploying.
 
@@ -154,9 +157,9 @@ Colors accept hex strings, numeric RGBA (`0xff00ffff`) or `Float32Array` (`parse
 
 ## Conventions
 
-Code style follows `.github/wonderland-instructions.md`. (`.github/copilot-instructions.md` is
-outdated in both paths and commands, e.g. it documents a removed `npm run test`; prefer this
-file.) Key points:
+Code style follows `.github/wonderland-instructions.md`. (`.github/copilot-instructions.md` is a
+short summary of this file for Copilot; keep it in step when paths or commands change.) Key
+points:
 
 - Prettier with `@wonderlandengine/prettier-config`; 4-space indent, 92-char lines.
 - Always use braces, `===`, `const` over `let`, template strings, explicit access modifiers;
