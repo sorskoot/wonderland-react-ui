@@ -193,8 +193,10 @@ export function applyLayoutToSceneGraph(n: NodeWrapper, context: Context, force?
     for (const c of n.children) {
         applyLayoutToSceneGraph(c, context, force);
         /* The parent object may have been recreated; children that were not updated
-         * themselves still need to be attached to it. */
-        if (update && c.object && !c.object.isDestroyed) {
+         * themselves still need to be attached to it. Yoga reports a new layout for the
+         * root on every pass, so skip the (native) write when the parent is unchanged;
+         * the scene caches object wrappers, so an unchanged parent is the same instance. */
+        if (update && c.object && !c.object.isDestroyed && c.object.parent !== n.object) {
             c.object.parent = n.object;
         }
     }

@@ -348,11 +348,25 @@ describe('Layout pass', () => {
         const {renderer, context, root, nodes} = await renderTree();
         try {
             const before = resetCounts(nodes);
+            /* Count writes to the children's parent, which reach native code. */
+            const parentWrites = vi.fn();
+            for (const n of nodes.slice(1)) {
+                let parent = n.object.parent;
+                Object.defineProperty(n.object, 'parent', {
+                    get: () => parent,
+                    set: (value) => {
+                        parentWrites();
+                        parent = value;
+                    },
+                });
+            }
             root.node.calculateLayout(100, 100);
             applyLayoutToSceneGraph(root, context);
 
-            /* Yoga always reports a new layout for the root it calculated from. */
+            /* Yoga always reports a new layout for the root it calculated from, but its
+             * children keep their parent. */
             expect(resetCounts(nodes).slice(1)).toEqual(before.slice(1));
+            expect(parentWrites).not.toHaveBeenCalled();
             expect(nodes.every((n) => !n.dirty)).toBe(true);
         } finally {
             renderer.unmountRoot();
