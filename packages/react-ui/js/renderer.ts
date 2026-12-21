@@ -179,12 +179,14 @@ export function computeTextDimensions(
 /**
  * Position the scene objects of a subtree from its Yoga layout and build their meshes.
  *
- * Only nodes that are dirty (props or tree position changed) or that Yoga reports a new
- * layout for are updated, unless `force` is set (e.g. after a viewport change). The whole
- * subtree is still visited, since a node deep in the tree can be dirty below a clean parent.
+ * Only nodes that are dirty (props or tree position changed), whose object is missing or
+ * destroyed, or that Yoga reports a new layout for are updated, unless `force` is set (e.g.
+ * after a viewport change). The whole subtree is still visited, since a node deep in the
+ * tree can need an update below a clean parent.
  */
 export function applyLayoutToSceneGraph(n: NodeWrapper, context: Context, force?: boolean) {
-    const update = force || n.dirty || n.node.hasNewLayout();
+    const update =
+        force || n.dirty || !n.object || n.object.isDestroyed || n.node.hasNewLayout();
     if (update) {
         n.node.markLayoutSeen();
         applyNodeLayout(n, context);
@@ -547,8 +549,8 @@ export function applyToYogaNode(
     if (wrapper.props.left !== props.left) node.setPosition(Edge.Left, props.left);
     if (wrapper.props.right !== props.right) node.setPosition(Edge.Right, props.right);
 
-    /* updateLayout() re-applies the stored props, which changes nothing; new props may
-     * change what the layout pass builds (material, mesh, color) without changing layout. */
+    /* New props may change what the layout pass builds (material, mesh, color) without
+     * changing layout. */
     if (props !== wrapper.props) wrapper.dirty = true;
     wrapper.props = {...props};
 }
@@ -666,8 +668,8 @@ const HostConfig: HostConfigType<
                             calculatedHeight = Math.min(bbHeight, height);
                         }
 
-                        node.setHeight(calculatedHeight);
-                        node.setWidth(calculatedWidth);
+                        /* Yoga uses the returned size; writing it into the node's style
+                         * would dirty the node again and pin its size for later passes. */
                         return {width: calculatedWidth, height: calculatedHeight};
                     } else {
                         return {width: width, height: height};
@@ -1140,7 +1142,15 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         }
 
         debug('updateLayout', this.width, this.height);
-        this.ctx.wrappers.forEach((w) => applyToYogaNode(w.tag, w.node, w.props, w));
+        /* Yoga measures text through its scene object, so recreate missing or destroyed
+         * objects before calculating layout; nodes with healthy objects are left alone. */
+        for (const w of this.ctx.wrappers) {
+            if (!w.object || w.object.isDestroyed) {
+                w.object = null;
+                applyToYogaNode(w.tag, w.node, w.props, w);
+                w.dirty = true;
+            }
+        }
         this.ctx.root.node.calculateLayout(
             this.width ?? 100,
             this.height ?? 100,

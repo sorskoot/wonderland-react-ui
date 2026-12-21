@@ -19,6 +19,7 @@ import {
     FlexDirection,
     Node,
     PositionType,
+    Unit,
     Yoga,
 } from 'yoga-layout/load';
 import {
@@ -419,6 +420,125 @@ describe('Layout pass', () => {
         } finally {
             renderer.unmountRoot();
         }
+    });
+
+    describe('text measurement', () => {
+        /* Scene objects whose text component's width grows with each character. */
+        function createTextHost() {
+            const host = createRenderHost();
+            const measure = vi.fn();
+            host.owner.engine.scene.addObject = vi.fn(() => {
+                const object = mock<Object3D>({isDestroyed: false});
+                const font = {getFont: () => ({emHeight: 1})};
+                const text: any = {
+                    text: '',
+                    wrapMode: TextWrapMode.None,
+                    /* The renderer assigns the owner's mock text material; keep a font. */
+                    get material() {
+                        return font;
+                    },
+                    set material(_value) {},
+                    getBoundingBox: () => {
+                        measure();
+                        return Float32Array.of(0, 0, text.text.length / 100, 1);
+                    },
+                };
+                object.getComponent = vi.fn(() => text);
+                return object;
+            });
+            return {host, measure};
+        }
+
+        const tree = (text: string) =>
+            createElement(
+                'container',
+                {width: 1000, alignItems: Align.FlexStart},
+                createElement('text3d', {text, fontSize: 10})
+            );
+
+        it('does not re-measure unchanged text in later layout passes', async () => {
+            const renderer = await initializeRenderer();
+            const {host, measure} = createTextHost();
+            const updateLayout = () => ReactUiBase.prototype.updateLayout.call(host.owner);
+            try {
+                renderer.render(tree('Hello'), host.owner);
+                Object.assign(host.owner, {
+                    ctx: host.context,
+                    space: UISpace.Screen,
+                    width: 1000,
+                    height: 100,
+                    viewportChanged: false,
+                });
+                updateLayout();
+                expect(measure).toHaveBeenCalled();
+
+                const root = host.context.root!;
+                const text = root.children[0];
+                measure.mockClear();
+                updateLayout();
+                expect(measure).not.toHaveBeenCalled();
+                expect(text.node.isDirty()).toBe(false);
+                expect(root.node.isDirty()).toBe(false);
+            } finally {
+                renderer.unmountRoot();
+            }
+        });
+
+        it('re-measures text when it changes', async () => {
+            const renderer = await initializeRenderer();
+            const {host, measure} = createTextHost();
+            try {
+                renderer.render(tree('Hello'), host.owner);
+                const root = host.context.root!;
+                const text = root.children[0];
+                root.node.calculateLayout(1000, 100);
+                const width = text.node.getComputedWidth();
+                expect(width).toBeGreaterThan(0);
+
+                measure.mockClear();
+                renderer.render(tree('Hello, world'), host.owner);
+                root.node.calculateLayout(1000, 100);
+                expect(measure).toHaveBeenCalled();
+                /* Yoga rounds layout to whole pixels. */
+                expect(text.node.getComputedWidth()).toBeGreaterThan(width * 2);
+                expect(text.node.getWidth().unit).toBe(Unit.Undefined);
+            } finally {
+                renderer.unmountRoot();
+            }
+        });
+
+        it('recreates a destroyed text object before Yoga measures it', async () => {
+            const renderer = await initializeRenderer();
+            const {host, measure} = createTextHost();
+            try {
+                renderer.render(tree('Hello'), host.owner);
+                Object.assign(host.owner, {
+                    ctx: host.context,
+                    space: UISpace.Screen,
+                    width: 1000,
+                    height: 100,
+                    viewportChanged: false,
+                });
+                ReactUiBase.prototype.updateLayout.call(host.owner);
+                const text = host.context.root!.children[0];
+                const height = text.node.getComputedHeight();
+                expect(height).toBeGreaterThan(0);
+
+                /* A destroyed object has no text component to measure with. */
+                const destroyed = text.object;
+                destroyed.isDestroyed = true;
+                destroyed.getComponent = vi.fn(() => null);
+                text.node.markDirty();
+                measure.mockClear();
+                ReactUiBase.prototype.updateLayout.call(host.owner);
+
+                expect(text.object).not.toBe(destroyed);
+                expect(measure).toHaveBeenCalled();
+                expect(text.node.getComputedHeight()).toBe(height);
+            } finally {
+                renderer.unmountRoot();
+            }
+        });
     });
 
     it('marks moved children dirty so their objects are reattached', async () => {
