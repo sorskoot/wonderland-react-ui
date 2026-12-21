@@ -77,7 +77,7 @@ export async function capture(options) {
         const alpha = await page.evaluate(() => window.__captureApi.alpha());
         await writeFile(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
-        for (const e of errors) console.error(`[capture] ${e}`);
+        for (const e of errors) console.error(`[capture] failed: ${e}`);
         if (!alpha) {
             console.warn(
                 '[capture] The canvas has no alpha channel: previews get the clear color as background.'

@@ -8,12 +8,14 @@
  * size and position, so it can be placed and scaled in the editor.
  *
  * `ReactUiBase` destroys `react-ui-preview` children when it starts, so the quads
- * never show at runtime. Their textures are still packaged while they exist: remove
- * the previews before a release build.
+ * never show at runtime. With "Strip previews from packages" (on by default) the plugin
+ * also removes them while the editor packages and puts them back afterwards, so they
+ * stay out of the package.
  */
 import {join} from 'node:path';
 import {readFile} from 'node:fs/promises';
 import {EditorPlugin, data, tools, ui, workspace} from '@wonderlandengine/editor-api';
+import {runCapture} from './run-capture.mjs';
 
 export const PREVIEW_NAME = 'react-ui-preview';
 const OUT_DIR = join('cache', 'react-ui-previews');
@@ -25,6 +27,9 @@ export default class ReactUiPreviewPlugin extends EditorPlugin {
         this.status = 'Idle';
         this.busy = false;
         this.autoUpdate = false;
+        this.stripOnPackage = true;
+        /** Previews removed for the package in progress, to restore afterwards. */
+        this.stripped = null;
     }
 
     draw() {
@@ -43,9 +48,20 @@ export default class ReactUiPreviewPlugin extends EditorPlugin {
         }
         const auto = ui.checkbox('Update after packaging', this.autoUpdate);
         if (auto !== null) this.autoUpdate = auto;
+        const strip = ui.checkbox('Strip previews from packages', this.stripOnPackage);
+        if (strip !== null) this.stripOnPackage = strip;
+    }
+
+    prePackage() {
+        if (this.stripOnPackage) {
+            /* Keeps previews a failed package (no postPackage) left stripped. */
+            this.stripped = [...(this.stripped ?? []), ...stripPreviews()];
+        }
+        return true;
     }
 
     postPackage() {
+        this.restoreStripped();
         if (this.autoUpdate && !this.busy) {
             /* After this hook returns; the package is complete then. */
             setTimeout(() => this.refresh({skipPackage: true}), 0);
@@ -53,37 +69,65 @@ export default class ReactUiPreviewPlugin extends EditorPlugin {
         return true;
     }
 
+    /** Puts back the previews `prePackage` removed. */
+    restoreStripped() {
+        if (!this.stripped) return;
+        const lost = restorePreviews(this.stripped);
+        this.stripped = null;
+        if (lost) {
+            console.warn(
+                `[react-ui-previews] ${lost} preview(s) not restored: their UI object is gone`
+            );
+        }
+    }
+
     async refresh({skipPackage = false} = {}) {
         this.busy = true;
         try {
             if (!skipPackage) {
                 this.status = 'Packaging...';
-                await tools.packageProject();
+                await editorJob(tools.packageProject(), 'Packaging');
             }
             this.status = 'Rendering the UIs...';
-            const {capture} = await import('../src/capture.mjs');
             const root = workspace.root;
-            const result = await capture({
-                root,
-                deploy: workspace.deployPath,
-                entry: applicationEntry(),
-                stories: [],
-                port: 0,
-                host: '127.0.0.1',
-                editorScheme: 'vscode',
-                out: OUT_DIR,
-            });
+            const failed = await runCapture(
+                [
+                    '--root',
+                    root,
+                    '--deploy',
+                    workspace.deployPath,
+                    '--entry',
+                    applicationEntry(),
+                    '--out',
+                    OUT_DIR,
+                ],
+                {cwd: root}
+            );
             this.status = 'Adding previews...';
-            const added = await applyPreviews(join(root, OUT_DIR));
+            const added = await applyPreviews(root, OUT_DIR);
             this.status =
                 `${added.length} preview(s) updated` +
-                (result.errors.length ? `, ${result.errors.length} failed (see log)` : '');
+                (failed ? `, ${failed} failed (see log)` : '');
         } catch (e) {
             console.error('[react-ui-previews]', e);
-            this.status = `Failed: ${e.message ?? e}`;
+            this.status = `Failed: ${e?.message ?? String(e)}`;
         } finally {
+            /* If packaging failed, postPackage did not run. */
+            this.restoreStripped();
             this.busy = false;
         }
+    }
+}
+
+/**
+ * Awaits an editor job. The editor API rejects failed jobs with no value; this gives
+ * them a message instead (the editor logs the details).
+ */
+async function editorJob(promise, what) {
+    try {
+        await promise;
+    } catch (e) {
+        throw e instanceof Error ? e : new Error(`${what} failed; see the log above`);
     }
 }
 
@@ -115,6 +159,47 @@ export function removePreviews() {
         }
     }
     return n;
+}
+
+/** Removes every preview; returns what `restorePreviews` needs to recreate them. */
+export function stripPreviews() {
+    const snapshots = [];
+    for (const id of objectIds()) {
+        const o = data.objects[id];
+        if (o?.name !== PREVIEW_NAME) continue;
+        const mesh = o.components?.[0]?.mesh;
+        snapshots.push({
+            parent: o.parent,
+            translation: [...o.translation],
+            rotation: [...o.rotation],
+            scaling: [...o.scaling],
+            mesh: mesh?.mesh ?? null,
+            material: mesh?.material ?? null,
+        });
+        delete data.objects[id];
+    }
+    return snapshots;
+}
+
+/** Recreates stripped previews; returns how many lost their UI object meanwhile. */
+export function restorePreviews(snapshots) {
+    let lost = 0;
+    for (const s of snapshots) {
+        if (!s.parent || !data.objects[s.parent]) {
+            ++lost;
+            continue;
+        }
+        const o = data.objects.add();
+        o.name = PREVIEW_NAME;
+        o.parent = s.parent;
+        o.translation = s.translation;
+        o.rotation = s.rotation;
+        o.scaling = s.scaling;
+        o.components[0].type = 'mesh';
+        o.components[0].mesh.mesh = s.mesh;
+        o.components[0].mesh.material = s.material;
+    }
+    return lost;
 }
 
 function findByName(section, name) {
@@ -157,13 +242,36 @@ function previewPipeline(uiObject) {
     return findByName(data.pipelines, 'Flat Opaque Textured');
 }
 
-async function textureFor(file, path) {
+/** Forward slashes, no leading './', lower case on Windows: to compare project paths. */
+function normalizePath(p) {
+    const n = p.replace(/\\/g, '/').replace(/^\.\//, '');
+    return process.platform === 'win32' ? n.toLowerCase() : n;
+}
+
+/** The image imported from `relPath` (project-relative), found by its file link. */
+function imageFor(relPath) {
+    const want = normalizePath(relPath);
+    for (const id of Object.keys(data.images)) {
+        const file = data.images[id]?.link?.file;
+        if (file && normalizePath(file) === want) return id;
+    }
+    return null;
+}
+
+/**
+ * The texture for the PNG at `relPath`, importing it if needed. `tools.loadFile` takes
+ * a path relative to the project root (it prefixes the root to whatever it gets).
+ */
+async function textureFor(file, relPath) {
     const stem = file.replace(/\.png$/i, '');
-    let image = findByName(data.images, stem) ?? findByName(data.images, file);
+    let image = imageFor(relPath);
     if (!image) {
-        await tools.loadFile(path);
-        image = findByName(data.images, stem) ?? findByName(data.images, file);
-        if (!image) throw new Error(`Imported ${file}, but found no image for it`);
+        await editorJob(
+            tools.loadFile(relPath.replace(/\\/g, '/')),
+            `Importing ${relPath}`
+        );
+        image = imageFor(relPath) ?? findByName(data.images, stem);
+        if (!image) throw new Error(`Imported ${relPath}, but found no image for it`);
     }
     for (const id of Object.keys(data.textures)) {
         if (data.textures[id]?.image === image) return id;
@@ -174,8 +282,9 @@ async function textureFor(file, path) {
     return texture.resourceKey;
 }
 
-export async function applyPreviews(dir) {
-    const manifest = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'));
+/** Applies the capture in `dir` (relative to the project `root`) to the scene. */
+export async function applyPreviews(root, dir) {
+    const manifest = JSON.parse(await readFile(join(root, dir, 'manifest.json'), 'utf8'));
     const byPath = new Map();
     for (const id of objectIds()) {
         if (data.objects[id]?.name !== PREVIEW_NAME) byPath.set(objectPath(id), id);

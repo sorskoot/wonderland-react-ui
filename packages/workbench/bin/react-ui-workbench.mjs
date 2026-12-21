@@ -57,7 +57,13 @@ if (command === 'serve') {
     process.on('SIGTERM', stop);
 } else if (command === 'capture') {
     const {capture} = await import('../src/capture.mjs');
-    await capture({...options, port: 0, out: flags.out ?? config.captureOut});
+    try {
+        await capture({...options, port: 0, out: flags.out ?? config.captureOut});
+    } catch (e) {
+        /* One line: the editor plugin shows the last error line as its status. */
+        console.error(`[capture] error: ${e?.message ?? e}`);
+        process.exit(1);
+    }
 } else {
     console.error(`Unknown command '${command}'. Use 'serve' or 'capture'.`);
     process.exit(1);

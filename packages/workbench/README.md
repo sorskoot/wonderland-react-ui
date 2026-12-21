@@ -10,14 +10,14 @@ not an HTML imitation.
   clicking it, live-edit props and `useState` values.
 - **Back to code**: jump to the JSX that created a component, and write an edited
   literal prop (`fontSize={24}`) back into the source file.
-- **VS Code**: the same workbench in a panel beside the editor, with a *Preview* link
+- **VS Code**: the same workbench in a panel beside the editor, with a _Preview_ link
   above every story (`tools/vscode-react-ui-workbench`).
 - **Wonderland Editor**: a plugin that puts a picture of each world-space UI in the
   scene view, at its real size, so you can place it (a note on a door, a sign).
 
 ## Quick start
 
-The workbench needs a packaged project (Wonderland Editor's *Package*, or
+The workbench needs a packaged project (Wonderland Editor's _Package_, or
 `wonderland-editor --package`): it serves the runtime, scene and assets from there and
 replaces only the JavaScript bundle.
 
@@ -29,13 +29,13 @@ npx react-ui-workbench --deploy deploy --entry js/index.js
 Open the printed URL. Options can also live in `react-ui-workbench.json` in the project
 root (see `examples/demo/react-ui-workbench.json`):
 
-| Option            | Default        | Meaning                                                     |
-| ----------------- | -------------- | ----------------------------------------------------------- |
-| `deploy`          | `deploy`       | Packaged project (has `index.html`)                         |
-| `entry`           | `js/index.js`  | The project's application entry point                       |
-| `stories`         | `["js"]`       | Folders searched for `*.ui.tsx`                             |
-| `port`            | `5180`         | `0` picks a free port                                       |
-| `editor`          | `vscode`       | URL scheme for *open in editor* (`vscode-insiders`, ...)    |
+| Option    | Default       | Meaning                                                  |
+| --------- | ------------- | -------------------------------------------------------- |
+| `deploy`  | `deploy`      | Packaged project (has `index.html`)                      |
+| `entry`   | `js/index.js` | The project's application entry point                    |
+| `stories` | `["js"]`      | Folders searched for `*.ui.tsx`                          |
+| `port`    | `5180`        | `0` picks a free port                                    |
+| `editor`  | `vscode`      | URL scheme for _open in editor_ (`vscode-insiders`, ...) |
 
 In this repository: package `examples/demo/ReactUi_screenspace.wlp`, then
 `npm run workbench`.
@@ -96,19 +96,21 @@ and with any development build of a project.
 
 ## VS Code
 
-`tools/vscode-react-ui-workbench` is a VS Code extension: *React UI: Open React UI
-Workbench* starts the server for the project of the open file and shows it in a panel;
-story files get a **▶ Preview in Wonderland** link above each story; *open in editor*
+`tools/vscode-react-ui-workbench` is a VS Code extension: _React UI: Open React UI
+Workbench_ starts the server for the project of the open file and shows it in a panel;
+story files get a **▶ Preview in Wonderland** link above each story; _open in editor_
 jumps to the line in the same window. Install it from the folder (`code
---install-extension` after `npx @vscode/vsce package`, or *Developer: Install Extension
-from Location...*).
+--install-extension` after `npx @vscode/vsce package`, or _Developer: Install Extension
+from Location..._).
 
 ## Wonderland Editor: UI previews in the scene view
 
 Wonderland Editor does not run component code, so it cannot show a React UI. The
 workbench's editor plugin shows a stand-in instead:
 
-1. *Views > Plugins*, enable **React UI Previews** (it is this package's `main`).
+1. Install the workbench in the project as a dev dependency
+   (`npm i -D <path-to>/packages/workbench`), then in _Views > Plugins_ check **Enable
+   plugins for this project** and **React UI Previews**.
 2. Click **Update previews**. The plugin packages the project, renders it headless
    (`react-ui-workbench capture`, with the installed Edge or Chrome), photographs every
    world-space UI head-on on a transparent background, and adds a textured quad named
@@ -117,8 +119,17 @@ workbench's editor plugin shows a stand-in instead:
    packaging** the previews refresh whenever the project is packaged.
 
 `ReactUiBase` removes `react-ui-preview` children when it starts, so the stand-ins never
-show in the game. Their textures are packaged while they exist: **Remove previews**
-before a release build. UI objects are matched by name path; give them unique names.
+show in the game. With **Strip previews from packages** (on by default) the plugin also
+deletes them just before the Editor packages and recreates them, as they were, right
+after, so they stay out of the package. With it off, **Remove previews** before a
+release build: until then they are packaged, and a UI that starts inactive shows its
+picture until it is activated. UI objects are matched by name path; give them unique
+names.
+
+The Editor runs plugins in its own Node.js 18, which Playwright does not support, so the
+capture runs as a separate process with Node.js 20 or newer: `node` from PATH, or the
+executable in the `REACT_UI_WORKBENCH_NODE` environment variable. Its output goes to the
+Editor's log, prefixed `[react-ui-previews]`.
 
 `react-ui-workbench capture --deploy <dir> --entry <file> --out <dir>` runs the capture
 alone and writes `<object path>.png` and `manifest.json`.
