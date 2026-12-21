@@ -19,6 +19,7 @@
         "build:examples": "npm --prefix examples/demo run build:wl",
         "update-reactui": "npm --prefix examples/demo run update-reactui",
         "test:unit": "npm run test:unit -w @wonderlandengine/react-ui",
+        "test:types": "npm run test:types -w @wonderlandengine/react-ui",
         "test:e2e": "playwright test",
         "test:e2e:update": "playwright test --update-snapshots"
     },
