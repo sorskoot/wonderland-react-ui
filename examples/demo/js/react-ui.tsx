@@ -16,7 +16,7 @@ import {
 } from '@wonderlandengine/react-ui/components';
 import React, {useEffect, useState} from 'react';
 
-const App = (props: {comp: ReactUi}) => {
+export const App = (props: {comp: ReactUi}) => {
     const comp = props.comp;
 
     const [list, setList] = useState(['Element 0', 'Element 1']);

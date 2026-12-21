@@ -18,8 +18,9 @@
         "build-all:dev": "npm run build:dev -w @wonderlandengine/react-ui && npm run update-reactui && npm run build:examples",
         "build:examples": "npm --prefix examples/demo run build:wl",
         "update-reactui": "npm --prefix examples/demo run update-reactui",
-        "test:unit": "npm run test:unit -w @wonderlandengine/react-ui",
+        "test:unit": "npm run test:unit --workspaces",
         "test:types": "npm run test:types -w @wonderlandengine/react-ui",
+        "workbench": "react-ui-workbench --root examples/demo",
         "test:e2e": "playwright test",
         "test:e2e:update": "playwright test --update-snapshots"
     },

@@ -8,7 +8,10 @@
 Wonderland Engine scene graph instead of the DOM. Yoga (`yoga-layout`) computes flexbox layout;
 the renderer turns the results into `Object3D`s with mesh and text components.
 
-- `packages/react-ui/` — the published library and the only npm workspace.
+- `packages/react-ui/` — the published library.
+- `packages/workbench/` — React UI Workbench (private workspace): previews `*.ui.tsx` stories in
+  a packaged project, inspector, source write-back, headless capture and a Wonderland Editor
+  plugin. `tools/vscode-react-ui-workbench/` wraps it in VS Code.
 - `examples/demo/` — a standalone npm project (not a workspace) with five Wonderland Editor
   projects (`ReactUi_*.wlp`) that consume the library via `file:../../packages/react-ui`.
 
@@ -26,7 +29,8 @@ the renderer turns the results into `Object3D`s with mesh and text components.
 From the repo root:
 
 - `npm run bootstrap`, `npm run build` — install and build the library.
-- `npm run test:unit` — Vitest unit tests (`packages/react-ui/test/unit/**/*.test.ts`).
+- `npm run test:unit` — Vitest unit tests of every workspace.
+- `npm run workbench` — the workbench on the demo (needs `examples/demo/deploy/screenspace`).
 - `npm run build:examples` — package the demo projects (needs a signed-in Wonderland Editor and
   `npm --prefix examples/demo ci` first).
 - `npm run test:e2e` — Playwright tests against the packaged demos.

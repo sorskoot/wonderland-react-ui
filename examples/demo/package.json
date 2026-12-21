@@ -31,6 +31,7 @@
     },
     "devDependencies": {
         "@wonderlandengine/cli": "^0.1.5",
-        "@wonderlandengine/mcp-plugin": "^1.2.1"
+        "@wonderlandengine/mcp-plugin": "^1.2.1",
+        "@wonderlandengine/react-ui-workbench": "file:../../packages/workbench"
     }
 }
