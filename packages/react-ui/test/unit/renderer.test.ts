@@ -19,6 +19,7 @@ import {
     FlexDirection,
     Node,
     PositionType,
+    Unit,
     Yoga,
 } from 'yoga-layout/load';
 import {
@@ -298,6 +299,275 @@ describe('React reconciliation', () => {
         wrapper.props.resolution = 6;
         expect(() => applyLayoutToSceneGraph(wrapper, context, true)).not.toThrow();
         expect(border.mesh).not.toBe(meshResources[1].mesh);
+    });
+});
+
+describe('Layout pass', () => {
+    /* Every node the pass updates resets its object's transform first. */
+    function resetCounts(wrappers: NodeWrapper[]) {
+        return wrappers.map(
+            (w) =>
+                (w.object.resetPositionRotation as ReturnType<typeof vi.fn>).mock.calls
+                    .length
+        );
+    }
+
+    async function renderTree() {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        renderer.render(
+            createElement(
+                'container',
+                {width: 100, flexDirection: FlexDirection.Row},
+                createElement(
+                    'container',
+                    {width: 40},
+                    createElement('container', {height: 10})
+                ),
+                createElement('container', {width: 30})
+            ),
+            host.owner
+        );
+        const context = host.context;
+        const root = context.root!;
+        const [left, right] = root.children;
+        const leaf = left.children[0];
+        root.node.calculateLayout(100, 100);
+        applyLayoutToSceneGraph(root, context);
+        return {
+            renderer,
+            context,
+            root,
+            nodes: [root, left, leaf, right],
+            left,
+            leaf,
+            right,
+        };
+    }
+
+    it('updates no node when nothing changed since the last pass', async () => {
+        const {renderer, context, root, nodes} = await renderTree();
+        try {
+            const before = resetCounts(nodes);
+            /* Count writes to the children's parent, which reach native code. */
+            const parentWrites = vi.fn();
+            for (const n of nodes.slice(1)) {
+                let parent = n.object.parent;
+                Object.defineProperty(n.object, 'parent', {
+                    get: () => parent,
+                    set: (value) => {
+                        parentWrites();
+                        parent = value;
+                    },
+                });
+            }
+            root.node.calculateLayout(100, 100);
+            applyLayoutToSceneGraph(root, context);
+
+            /* Yoga always reports a new layout for the root it calculated from, but its
+             * children keep their parent. */
+            expect(resetCounts(nodes).slice(1)).toEqual(before.slice(1));
+            expect(parentWrites).not.toHaveBeenCalled();
+            expect(nodes.every((n) => !n.dirty)).toBe(true);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('updates a deep node whose props changed below clean ancestors, and only it', async () => {
+        const {renderer, context, root, nodes, leaf} = await renderTree();
+        try {
+            const before = resetCounts(nodes);
+            /* A prop that doesn't affect layout, as commitUpdate would apply it. */
+            applyToYogaNode(leaf.tag, leaf.node, {...leaf.props, z: 2}, leaf);
+            expect(leaf.dirty).toBe(true);
+            root.node.calculateLayout(100, 100);
+
+            applyLayoutToSceneGraph(root, context);
+            const after = resetCounts(nodes);
+            expect(after.map((count, i) => count - before[i]).slice(1)).toEqual([0, 1, 0]);
+            expect(leaf.dirty).toBe(false);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('updates the nodes whose layout changed', async () => {
+        const {renderer, context, root, nodes, left, right} = await renderTree();
+        try {
+            const before = resetCounts(nodes);
+            applyToYogaNode(left.tag, left.node, {...left.props, width: 60}, left);
+            root.node.calculateLayout(100, 100);
+            applyLayoutToSceneGraph(root, context);
+
+            const changed = resetCounts(nodes).map((count, i) => count - before[i] > 0);
+            /* left resized, its stretched leaf with it, and right moved. */
+            expect(changed.slice(1)).toEqual([true, true, true]);
+            expect(right.node.getComputedLeft()).toBe(60);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    it('updates every node when forced, as after a viewport change', async () => {
+        const {renderer, context, root, nodes} = await renderTree();
+        try {
+            const before = resetCounts(nodes);
+            applyLayoutToSceneGraph(root, context, true);
+            expect(resetCounts(nodes).map((count, i) => count - before[i])).toEqual([
+                1, 1, 1, 1,
+            ]);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
+    describe('text measurement', () => {
+        /* Scene objects whose text component's width grows with each character. */
+        function createTextHost() {
+            const host = createRenderHost();
+            const measure = vi.fn();
+            host.owner.engine.scene.addObject = vi.fn(() => {
+                const object = mock<Object3D>({isDestroyed: false});
+                const font = {getFont: () => ({emHeight: 1})};
+                const text: any = {
+                    text: '',
+                    wrapMode: TextWrapMode.None,
+                    /* The renderer assigns the owner's mock text material; keep a font. */
+                    get material() {
+                        return font;
+                    },
+                    set material(_value) {},
+                    getBoundingBox: () => {
+                        measure();
+                        return Float32Array.of(0, 0, text.text.length / 100, 1);
+                    },
+                };
+                object.getComponent = vi.fn(() => text);
+                return object;
+            });
+            return {host, measure};
+        }
+
+        const tree = (text: string) =>
+            createElement(
+                'container',
+                {width: 1000, alignItems: Align.FlexStart},
+                createElement('text3d', {text, fontSize: 10})
+            );
+
+        it('does not re-measure unchanged text in later layout passes', async () => {
+            const renderer = await initializeRenderer();
+            const {host, measure} = createTextHost();
+            const updateLayout = () => ReactUiBase.prototype.updateLayout.call(host.owner);
+            try {
+                renderer.render(tree('Hello'), host.owner);
+                Object.assign(host.owner, {
+                    ctx: host.context,
+                    space: UISpace.Screen,
+                    width: 1000,
+                    height: 100,
+                    viewportChanged: false,
+                });
+                updateLayout();
+                expect(measure).toHaveBeenCalled();
+
+                const root = host.context.root!;
+                const text = root.children[0];
+                measure.mockClear();
+                updateLayout();
+                expect(measure).not.toHaveBeenCalled();
+                expect(text.node.isDirty()).toBe(false);
+                expect(root.node.isDirty()).toBe(false);
+            } finally {
+                renderer.unmountRoot();
+            }
+        });
+
+        it('re-measures text when it changes', async () => {
+            const renderer = await initializeRenderer();
+            const {host, measure} = createTextHost();
+            try {
+                renderer.render(tree('Hello'), host.owner);
+                const root = host.context.root!;
+                const text = root.children[0];
+                root.node.calculateLayout(1000, 100);
+                const width = text.node.getComputedWidth();
+                expect(width).toBeGreaterThan(0);
+
+                measure.mockClear();
+                renderer.render(tree('Hello, world'), host.owner);
+                root.node.calculateLayout(1000, 100);
+                expect(measure).toHaveBeenCalled();
+                /* Yoga rounds layout to whole pixels. */
+                expect(text.node.getComputedWidth()).toBeGreaterThan(width * 2);
+                expect(text.node.getWidth().unit).toBe(Unit.Undefined);
+            } finally {
+                renderer.unmountRoot();
+            }
+        });
+
+        it('recreates a destroyed text object before Yoga measures it', async () => {
+            const renderer = await initializeRenderer();
+            const {host, measure} = createTextHost();
+            try {
+                renderer.render(tree('Hello'), host.owner);
+                Object.assign(host.owner, {
+                    ctx: host.context,
+                    space: UISpace.Screen,
+                    width: 1000,
+                    height: 100,
+                    viewportChanged: false,
+                });
+                ReactUiBase.prototype.updateLayout.call(host.owner);
+                const text = host.context.root!.children[0];
+                const height = text.node.getComputedHeight();
+                expect(height).toBeGreaterThan(0);
+
+                /* A destroyed object has no text component to measure with. */
+                const destroyed = text.object;
+                destroyed.isDestroyed = true;
+                destroyed.getComponent = vi.fn(() => null);
+                text.node.markDirty();
+                measure.mockClear();
+                ReactUiBase.prototype.updateLayout.call(host.owner);
+
+                expect(text.object).not.toBe(destroyed);
+                expect(measure).toHaveBeenCalled();
+                expect(text.node.getComputedHeight()).toBe(height);
+            } finally {
+                renderer.unmountRoot();
+            }
+        });
+    });
+
+    it('marks moved children dirty so their objects are reattached', async () => {
+        const renderer = await initializeRenderer();
+        const host = createRenderHost();
+        const tree = (keys: string[]) =>
+            createElement(
+                'container',
+                {},
+                keys.map((key) => createElement('container', {key, height: 10}))
+            );
+        try {
+            renderer.render(tree(['a', 'b']), host.owner);
+            const root = host.context.root!;
+            const [a] = root.children;
+            root.node.calculateLayout(100, 100);
+            applyLayoutToSceneGraph(root, host.context);
+            expect(a.dirty).toBe(false);
+
+            renderer.render(tree(['b', 'a']), host.owner);
+            expect(root.children[1]).toBe(a);
+            expect(a.dirty).toBe(true);
+            root.node.calculateLayout(100, 100);
+            applyLayoutToSceneGraph(root, host.context);
+            expect(a.dirty).toBe(false);
+            expect(a.object.parent).toBe(root.object);
+        } finally {
+            renderer.unmountRoot();
+        }
     });
 });
 

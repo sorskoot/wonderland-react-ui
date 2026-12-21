@@ -2,6 +2,7 @@ import {Material, Object3D} from '@wonderlandengine/api';
 import React, {forwardRef, useContext, useMemo} from 'react';
 import {parseColor} from '../utils.js';
 import {MaterialContext, FlatMaterial} from './component-types.js';
+import {warnMissingMaterial} from './warn.js';
 import {YogaNodeProps, Color} from '../renderer-types.js';
 
 const tempColor = new Float32Array(4);
@@ -59,6 +60,10 @@ export const Panel = forwardRef<Object3D, React.PropsWithChildren<PanelProps>>(
             (bmat as unknown as FlatMaterial).setColor(
                 parseColor(props.borderColor ?? 'fff', tempColor)
             );
+        /* The border is drawn on its own, so a border-only panel is still visible. */
+        const hasFill = props.material ?? mat;
+        const hasBorder = (props.borderSize ?? 0) !== 0 && (props.borderMaterial ?? bmat);
+        if (!hasFill && !hasBorder) warnMissingMaterial('Panel', 'panelMaterial');
 
         return React.createElement(
             'roundedRectangle',

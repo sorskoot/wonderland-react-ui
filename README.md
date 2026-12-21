@@ -145,6 +145,10 @@ Pass this as context to your app code:
 </MaterialContext.Provider>
 ```
 
+`ReactUiBase` has these three properties, so inside its `render()` you can pass the component
+itself: `<MaterialContext.Provider value={this}>`. Without a material, `Panel` and
+`Panel9Slice` render nothing visible and log a warning once.
+
 ### Button
 
 ```jsx
@@ -236,6 +240,30 @@ A `Panel` with a 9-slice texture.
 <Panel9Slice width={100} height={100} texture={someNineSliceTexture} />
 ```
 
+
+### Host elements
+
+The components above are built from the renderer's host elements, which you can also use
+directly in JSX (TypeScript knows their props, and a `ref` receives the `Object3D`):
+
+| Element              | Props                                        |
+| -------------------- | -------------------------------------------- |
+| `<container>`        | Flexbox layout (`YogaNodeProps`) and events  |
+| `<roundedRectangle>` | `RoundedRectangleProps`: materials, rounding |
+| `<nineSlice>`        | `NineSliceProps`: material, texture, borders |
+| `<mesh>`             | `MeshProps`: material, mesh                  |
+| `<text3d>`           | `TextProps`: `text`, font size, alignment    |
+
+```tsx
+<container flexDirection={FlexDirection.Row} padding={10}>
+    <roundedRectangle material={myMaterial} rounding={8} width={100} height={40}>
+        <text3d text="Hello" fontSize={20} textAlign="center" />
+    </roundedRectangle>
+</container>
+```
+
+Unlike the components, host elements clone and color nothing: pass them materials
+yourself. The text element is `text3d` because `text` is an SVG element.
 
 [npm]: https://img.shields.io/npm/v/@wonderlandengine/react-ui
 [npm-downloads]: https://img.shields.io/npm/dw/@wonderlandengine/react-ui

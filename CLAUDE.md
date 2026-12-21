@@ -46,7 +46,8 @@ From the repo root:
 - `npm run workbench` — the workbench on `examples/demo` (`react-ui-workbench.json` there:
   needs `deploy/screenspace` packaged; `--deploy <dir>` points elsewhere).
 - `npm run build` — `tsc` the library into `packages/react-ui/dist`.
-- `npm run test:unit` — every workspace's unit tests (library and workbench).
+- `npm run test:unit` — every workspace's unit tests (library and workbench); `npm run test:types` — the
+  library's JSX type tests.
 - `build:examples` (runs the demo's `build:wl`) and `update-reactui` run inside `examples/demo`
   via `npm --prefix`; `build-all`, `build:dev` and `build-all:dev` chain them after the library
   build. They need the demo installed first (`npm --prefix examples/demo ci`).
@@ -62,8 +63,8 @@ From `packages/react-ui/`:
 - `npm run test:ci` — build + unit tests.
 
 The tests need Node `^20.19.0 || >=22.12.0` (vite 7 via vitest 3; happy-dom 18 needs >=20).
-CI (`.github/workflows/npm-build.yml`) runs `npm ci`, `npm run build` and `npm run test:unit`
-on Node 22. The
+CI (`.github/workflows/npm-build.yml`) runs `npm ci`, `npm run build`, `npm run test:types` and
+`npm run test:unit` on Node 22. The
 GitHub Pages workflow packages `examples/demo/ReactUi_worldspace.wlp` with the editor Docker image and runs
 `npm run test:e2e` against it before deploying.
 
@@ -138,15 +139,24 @@ Nearly all logic is in `packages/react-ui/js/renderer.ts`:
   `wrapper.props`, applies changed values to Yoga, then stores them; it also flags `needsUpdate`.
   `prepareUpdate` skips updates when `propsEqual`.
 - **Layout pass**: `updateLayout()` → Yoga `calculateLayout` → `applyLayoutToSceneGraph`
-  positions objects and builds meshes per tag. `dirty` and `viewportChanged` are never cleared,
-  so every pass walks and resets every node. Text nodes use a Yoga measure function backed by
-  `TextComponent.getBoundingBox()`.
+  positions objects and builds meshes per tag. It visits the whole tree but updates only nodes
+  that are `dirty` (set when props change or a child moves, cleared by the pass), have a
+  missing or destroyed object, or that Yoga reports a new layout for (always the root);
+  `viewportChanged` forces every node and is cleared after the pass. `applyToYogaNode` runs
+  when props change (create/commit) and, before `calculateLayout`, for nodes whose object is
+  missing or destroyed (text is measured through its object); it creates a missing object
+  eagerly and otherwise leaves scene changes to this pass. Text nodes use a Yoga measure function backed by
+  `TextComponent.getBoundingBox()`; it only returns the size (writing it into the node's
+  style would dirty the tree on every pass), and `applyToYogaNode` calls `markDirty()` when
+  text, font size, wrapping or material change.
 
 Intrinsic host tags: `container`, `mesh`, `roundedRectangle`, `nineSlice`, `text3d` (not
-`text`, which collides with SVG). The `JSX` declarations in `js/jsx.d.ts` and
-`component-types.ts` don't take effect (module-local / no `React.JSX` augmentation), so JSX like
-`<text3d/>` fails to type-check: emit host tags with `React.createElement('tag', ...)`, as every
-component does. The public components in `js/components/*.tsx` wrap these tags: Panel,
+`text`, which collides with SVG). `HostElements` in `renderer-types.ts` types them for JSX by
+augmenting both `React.JSX` (automatic runtime, `@types/react` 18.2.8+ and 19) and the global
+`JSX` namespace (older types); `test/types/` checks this with `npm run test:types` (tsc only,
+also in CI). The components still emit host tags with `React.createElement('tag', ...)`. Panel
+and Panel9Slice log a one-time warning (`components/warn.ts`) when they have no material from
+props or `MaterialContext`. The public components in `js/components/*.tsx` wrap these tags: Panel,
 Panel9Slice and Image clone context materials when no material is passed; Text and Image
 **mutate** a caller-supplied material (`setColor`, `flatTexture`) rather than cloning it;
 Container/Row/Column/Plane neither clone nor color; Button keeps hover/active state.

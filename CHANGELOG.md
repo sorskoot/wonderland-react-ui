@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ReactUiBase.rerender()` renders the tree again from `render()`.
 - `ReactUiBase` removes `react-ui-preview` children when it starts: stand-ins the workbench's Wonderland Editor plugin adds so a UI can be placed in the editor.
 - With the development build of react-reconciler, React DevTools can now edit props and state (the renderer reported itself as a production build).
+- TypeScript support for the host elements in JSX (`<container>`, `<mesh>`, `<roundedRectangle>`, `<nineSlice>`, `<text3d>`), with typed props and `Object3D` refs, exported as `HostElements`. Works with `@types/react` 18 and 19.
+- `borderSize` in `RoundedRectangleProps`, which the renderer already supported.
+- A one-time console warning when a `Panel` or `Panel9Slice` has no material from its props or `MaterialContext`.
 
 ### Fixed
 
@@ -27,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Change
 
+- Update only the scene objects whose props or layout changed in a layout pass, instead of repositioning every node and regenerating its mesh on each update.
+- Measure unchanged text only once instead of on every layout pass. Text nodes no longer keep their measured size as their width and height style.
 - Catch 2 possible NaN values coming from getComputedWidth and getComputedHeight. Because of this, the scale becomes NaN initially. Any code that depends on that might break.
 - Add Z-scale for meshes. Scale is almost the same for X and Y. Z is not used in 2D UIs, but when the value is set to 1 for a mesh the meshes can get skewed/warped. This was not noticeable until now because only planes were rendered. I set the Z equal to the X scale for now.
 
