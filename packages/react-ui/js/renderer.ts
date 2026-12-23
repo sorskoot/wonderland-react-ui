@@ -997,6 +997,8 @@ export class NodeWrapper {
     sidesProps: Record<string, unknown> | null = null;
     /** Current press progress, from 0 (released) to 1 (pressed). */
     press = 0;
+    /** Finish the press before releasing, so that even a tap within one frame is visible. */
+    pressPending = false;
 
     /** The object that children's objects are attached to. */
     get childParent(): Object3D | null {
@@ -1054,10 +1056,13 @@ export class Context {
     /** Advance the running press animations; free when there are none. */
     updatePresses(dt: number) {
         for (const w of this.pressing) {
-            const target = w.pressedBy.size > 0 ? 1 : 0;
+            const target = w.pressPending || w.pressedBy.size > 0 ? 1 : 0;
             w.press = stepPress(w.press, target, dt, w.props.pressDuration);
             applyRaisedHeight(w, this);
-            if (w.press === target) this.pressing.delete(w);
+            if (w.press === 1) w.pressPending = false;
+            if (w.press === target && (target === 0 || w.pressedBy.size > 0)) {
+                this.pressing.delete(w);
+            }
         }
     }
 
@@ -1558,7 +1563,10 @@ export abstract class ReactUiBase extends Component implements ReactComp {
                 if (event !== undefined || pressable) {
                     if (down) w.pressedBy.add(source);
                     if (release) w.pressedBy.delete(source);
-                    if (pressable) this.ctx!.pressing.add(w);
+                    if (pressable) {
+                        if (down) w.pressPending = true;
+                        this.ctx!.pressing.add(w);
+                    }
                     event?.({x, y, e});
                     return true;
                 }
