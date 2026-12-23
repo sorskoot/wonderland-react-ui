@@ -4,7 +4,8 @@ Investigation and working prototype, December 2026. Main target: world-space UI 
 
 **Conclusion:** it is feasible without engine changes. Give a node real 3D geometry once, then
 animate a press by changing two object transforms per frame, outside React, Yoga and mesh
-generation. The prototype does this. Before release, pointer hits must follow the raised faces.
+generation. The prototype does this, and pointer hits follow the raised faces. It still needs a
+test on a headset.
 
 | At rest | "Button" pressed |
 | --- | --- |
@@ -63,6 +64,20 @@ during a press keeps the current height. Nodes without `depth` keep their old st
 
 A `Button` still re-renders once on press and once on release for its `active` style, not per frame.
 
+### Pointer hits
+
+The hit test follows the pointer's ray to the height of each node, in world space (from the
+cursor's object) and in perspective screen space (from the eye). A raised node is hit on its front
+face and its walls, and hides what is behind it. The world-space collider grows to enclose the
+highest node.
+
+- A pressed node still counts at its height at rest. Otherwise, at an angle, a press could move the
+  button out from under the pointer and lose the click.
+- `x` and `y` in events are where the ray meets that node's front face.
+- `FingerCursor` has no ray, so it is treated as pointing straight at the UI.
+- `test/e2e/depth.spec.ts` checks points on and beside every button, up to 55 degrees off center,
+  against the scene's own transforms.
+
 ## Materials and texture
 
 - **Flat** (the demo's panels): the walls need a different color, or the shape is hard to read.
@@ -75,20 +90,15 @@ A `Button` still re-renders once on press and once on release for its `active` s
 
 Needed for VR:
 
-1. **Pointer hits on the raised face.** Hits are tested against the flat layout. In perspective
-   screen space, a click on the center of a raised button's label missed the button. In world space
-   the same click hit, but the error grows with depth and viewing angle. The hit test should follow
-   the cursor's ray to each node's height, and the collider should enclose the deepest node; its
-   thickness is fixed at 0.05.
-2. **A test on a headset**, for frame time and for how the travel and duration feel.
-3. **Beveled edges.** Edges are sharp now. A bevel catches light and helps most in VR, but a bevel
+1. **A test on a headset**, for frame time and for how the travel and duration feel.
+2. **Beveled edges.** Edges are sharp now. A bevel catches light and helps most in VR, but a bevel
    must move with the front face rather than be scaled with the walls.
 
 Worth adding:
 
-4. **Finger poke**: the press value can follow a fingertip instead of a timer.
-5. **Hover and active colors without React**, by setting the material color directly.
-6. **Other animations** (position, scale) through the same `content` object, such as the
+3. **Finger poke**: the press value can follow a fingertip instead of a timer.
+4. **Hover and active colors without React**, by setting the material color directly.
+5. **Other animations** (position, scale) through the same `content` object, such as the
    `<Animation>` child idea.
 
 Limits to know about:

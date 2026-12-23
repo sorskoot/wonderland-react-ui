@@ -23,6 +23,7 @@ import {propsEqual} from './helpers/props-helpers.js';
 import {version as reactVersion} from 'react';
 import {
     COLLIDER_THICKNESS,
+    Z_INC,
     debug,
     DEBUG_EVENTS,
     DEFAULT_FONT_SIZE,
@@ -91,6 +92,12 @@ import {nineSlice} from './components/nine-slice.js';
 import {computeMeshChildTransforms} from './helpers/mesh-transform-helpers.js';
 import {computeRaisedHeight, stepPress} from './helpers/depth-helpers.js';
 import {
+    computeEntryHeight,
+    computeRaySlope,
+    RaySlope,
+    STRAIGHT,
+} from './helpers/hit-test-helpers.js';
+import {
     setPositionCenter,
     setPositionRight,
     setPositionLeft,
@@ -142,6 +149,7 @@ const topLeft = vec3.create();
 const bottomRight = vec3.create();
 
 const tempBBVec4 = new Float32Array(4);
+const tempDirection = vec3.create();
 
 enum RayCastMode {
     Auto = 0,
@@ -1005,6 +1013,36 @@ export class NodeWrapper {
         return this.content ?? this.object;
     }
 
+    /** Height of the front face at rest above this node's own base, in pixel-like units. */
+    get raise(): number {
+        return this.tag === 'text3d' ? 0 : Math.max(0, this.props.depth ?? 0);
+    }
+
+    /** Height of `object` above its parent object, in pixel-like units. */
+    get lift(): number {
+        return (Z_INC + (this.props.z ?? 0)) / this.ctx.comp.scaling[0];
+    }
+
+    /**
+     * Heights at rest for a node on a parent whose front face is at `base`: from `bottom`
+     * to `top` is what a pointer can hit, `face` is where the node's children are attached.
+     */
+    getHeights(base: number): {bottom: number; top: number; face: number} {
+        const face = base + this.lift + this.raise;
+        /* The mesh object is lifted once more, see computeMeshChildTransforms() */
+        const isMesh =
+            this.tag === 'mesh' ||
+            this.tag === 'roundedRectangle' ||
+            this.tag === 'nineSlice';
+        const top = isMesh ? face + this.lift : face;
+        return {bottom: this.raise > 0 ? base + this.lift : top, top, face};
+    }
+
+    /** Height at rest above the UI's base plane at which children are attached. */
+    get faceHeight(): number {
+        return this.getHeights(this.parent?.faceHeight ?? 0).face;
+    }
+
     /**
      * Construct a NodeWrapper.
      *
@@ -1033,6 +1071,8 @@ export class Context {
     extraRoots = new Set<NodeWrapper>();
     /** Nodes whose press animation is running. */
     pressing = new Set<NodeWrapper>();
+    /** Height that `depth` adds at the highest front face, as of the last layout, in pixel-like units. */
+    maxHeight = 0;
     config: Config;
     comp: any;
     wrappers: NodeWrapper[] = [];
@@ -1102,6 +1142,16 @@ export class Context {
         }
     }
 
+    /** Height that `depth` adds at the highest front face below `node`. */
+    computeMaxHeight(node: NodeWrapper | null = this.root, base = 0): number {
+        if (!node) return base;
+        const face = base + node.raise;
+        return node.children.reduce(
+            (max, child) => Math.max(max, this.computeMaxHeight(child, face)),
+            face
+        );
+    }
+
     computeUIBounds(): {minX: number; maxX: number; minY: number; maxY: number} {
         if (!this.root) return {minX: 0, maxX: 0, minY: 0, maxY: 0};
 
@@ -1138,6 +1188,54 @@ export class Context {
         traverse(this.root, 0, 0);
         return {minX, maxX, minY, maxY};
     }
+}
+
+/** Input passed to `onDown` and `onUp` of `ReactUiBase`. */
+interface PointerInput {
+    x: number;
+    y: number;
+    e: EventTypes;
+    source?: unknown;
+    slope?: RaySlope;
+}
+
+/** The raised node nearest to the pointer and the height at which its ray enters it. */
+interface FrontHit {
+    node: NodeWrapper;
+    entry: number;
+}
+
+/** Height at which a pointer's ray enters a node based at `base`, `null` if it misses. */
+function computeNodeEntry(
+    w: NodeWrapper,
+    base: number,
+    x: number,
+    y: number,
+    slope: RaySlope
+): number | null {
+    const rect = {
+        left: w.node.getComputedLeft(),
+        top: w.node.getComputedTop(),
+        width: w.node.getComputedWidth(),
+        height: w.node.getComputedHeight(),
+    };
+    const {bottom, top} = w.getHeights(base);
+    return computeEntryHeight(rect, bottom, top, x, y, slope);
+}
+
+/** Whether one of the nodes contains the other, or both are the same. */
+function isRelated(a: NodeWrapper, b: NodeWrapper): boolean {
+    const contains = (outer: NodeWrapper, inner: NodeWrapper | null) => {
+        while (inner && inner !== outer) inner = inner.parent;
+        return inner === outer;
+    };
+    return contains(a, b) || contains(b, a);
+}
+
+/** Where a pointer's ray meets the plane of a node's front face, for its events. */
+function pointOnFace(w: NodeWrapper, x: number, y: number, slope: RaySlope) {
+    const height = w.faceHeight;
+    return {x: x + height * slope[0], y: y + height * slope[1]};
 }
 
 export abstract class ReactUiBase extends Component implements ReactComp {
@@ -1282,6 +1380,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
 
         applyLayoutToSceneGraph(this.ctx.root, this.ctx!, this.viewportChanged);
         this.viewportChanged = false;
+        this.ctx.maxHeight = this.ctx.computeMaxHeight();
 
         if (this.space === UISpace.World && this._colliderObject) {
             const bounds = this.ctx.computeUIBounds();
@@ -1306,13 +1405,16 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             const extents = new Float32Array(3);
             extents[0] = 0.5 * scaledWidth * rootScaling[0]; // Half-width, scaled
             extents[1] = 0.5 * scaledHeight * rootScaling[1]; // Half-height, scaled
-            extents[2] = COLLIDER_THICKNESS / 2; // Keep fixed depth
+            /* Reach up to the highest front face, so that a ray towards a raised node hits
+             * the collider before it leaves the UI's bounds. */
+            const raised = this.ctx.maxHeight * this.scaling[0];
+            extents[2] = COLLIDER_THICKNESS / 2 + 0.5 * raised * rootScaling[2];
 
             // Update collider position (center of bounds)
             this._colliderObject.setPositionLocal([
                 scaledCenterX,
                 scaledCenterY,
-                COLLIDER_THICKNESS / 2,
+                COLLIDER_THICKNESS / 2 + 0.5 * raised,
             ]);
 
             if (this._usePhysx()) {
@@ -1385,6 +1487,34 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         ];
     }
 
+    /**
+     * Where a cursor's ray meets the UI's base plane and how it continues from there. The
+     * cursor reports its hit on the collider, which is in front of the UI.
+     */
+    private _getCursorRay(c: Cursor): {x: number; y: number; slope: RaySlope} {
+        const [x, y] = this.getCursorPosition(c);
+        /* Other cursor types may not cast a ray */
+        if (!c.cursorPos) return {x, y, slope: STRAIGHT};
+        const height = tempPos[2] / tempScale[2] / this.scaling[0];
+
+        const view = (c.viewObject ?? c.object).getComponent(ViewComponent);
+        if (view?.projectionType === ProjectionType.Orthographic) {
+            view.object.getForwardWorld(tempDirection);
+            vec3.negate(tempDirection, tempDirection);
+        } else {
+            c.object.getPositionWorld(tempDirection);
+            vec3.sub(tempDirection, tempDirection, c.cursorPos);
+        }
+        this.object.transformVectorInverseWorld(tempDirection);
+        const slope = computeRaySlope(
+            tempDirection[0] / tempScale[0],
+            tempDirection[1] / tempScale[1],
+            tempDirection[2] / tempScale[2],
+            this.scaling
+        );
+        return {x: x - height * slope[0], y: y - height * slope[1], slope};
+    }
+
     override onActivate(): void {
         if (this.space == UISpace.World) {
             this._colliderObject =
@@ -1410,29 +1540,25 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             const target = this._colliderObject.getComponent(CursorTarget)!;
             target.onClick.add(
                 (_, c, e) => {
-                    const [x, y] = this.getCursorPosition(c as Cursor);
-                    this.onClick({x, y, e: e!});
+                    this.onClick({...this._getCursorRay(c as Cursor), e: e!});
                 },
                 {id: 'onClick'}
             );
             target.onMove.add(
                 (_, c, e) => {
-                    const [x, y] = this.getCursorPosition(c as Cursor);
-                    this.onMove({x, y, e});
+                    this.onMove({...this._getCursorRay(c as Cursor), e});
                 },
                 {id: 'onMove'}
             );
             target.onUp.add(
                 (_, c, e) => {
-                    const [x, y] = this.getCursorPosition(c as Cursor);
-                    this.onUp({x, y, e: e!, source: c});
+                    this.onUp({...this._getCursorRay(c as Cursor), e: e!, source: c});
                 },
                 {id: 'onUp'}
             );
             target.onDown.add(
                 (_, c, e) => {
-                    const [x, y] = this.getCursorPosition(c as Cursor);
-                    this.onDown({x, y, e: e!, source: c});
+                    this.onDown({...this._getCursorRay(c as Cursor), e: e!, source: c});
                 },
                 {id: 'onDown'}
             );
@@ -1508,21 +1634,41 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         this.ctx = null;
     }
 
+    /**
+     * Visit the nodes a pointer's ray hits, parents first.
+     *
+     * Nodes with `depth` are hit on their raised front face and on their walls. They count
+     * at their height at rest even while pressed, so that a press can't move a button away
+     * from under the pointer.
+     *
+     * @param x - Where the ray meets the base plane, relative to the parent of `node`.
+     * @param y - See `x`.
+     * @param visitOutside - Whether to visit nodes that are not hit, too.
+     * @param slope - How the ray continues above the base plane.
+     * @param base - Height of the parent's front face.
+     * @param front - The raised node nearest to the pointer; it hides what is behind it.
+     * @returns The last visited node for which `callback` returned `true`.
+     */
     forEachElementUnderneath(
         node: NodeWrapper | null,
         x: number,
         y: number,
         callback: (node: NodeWrapper, inside: boolean) => boolean,
-        visitOutside = false
+        visitOutside = false,
+        slope: RaySlope = STRAIGHT,
+        base = 0,
+        front: FrontHit | null = this._findFrontHit(node, x, y, slope, base)
     ): NodeWrapper | null {
         if (node === null) return null;
 
         const t = node.node.getComputedTop();
         const l = node.node.getComputedLeft();
-        const w = node.node.getComputedWidth();
-        const h = node.node.getComputedHeight();
+        const {face} = node.getHeights(base);
 
-        const inside = !(x > l + w || x < l || y > t + h || y < t);
+        const entry = computeNodeEntry(node, base, x, y, slope);
+        const inside =
+            entry !== null &&
+            !(front && entry < front.entry - 1e-6 && !isRelated(node, front.node));
         let target = null;
         if (inside) {
             node.hovering![this.curGen] = true;
@@ -1533,11 +1679,40 @@ export abstract class ReactUiBase extends Component implements ReactComp {
 
         for (let n of node.children!) {
             target =
-                this.forEachElementUnderneath(n, x - l, y - t, callback, visitOutside) ??
-                target;
+                this.forEachElementUnderneath(
+                    n,
+                    x - l,
+                    y - t,
+                    callback,
+                    visitOutside,
+                    slope,
+                    face,
+                    front
+                ) ?? target;
         }
 
         return target;
+    }
+
+    /** Find the raised node that a pointer's ray enters first. */
+    private _findFrontHit(
+        node: NodeWrapper | null,
+        x: number,
+        y: number,
+        slope: RaySlope,
+        base: number
+    ): FrontHit | null {
+        if (!node || !this.ctx?.maxHeight) return null;
+        const entry = node.raise > 0 ? computeNodeEntry(node, base, x, y, slope) : null;
+        const {face} = node.getHeights(base);
+        let front: FrontHit | null = entry === null ? null : {node, entry};
+        const l = node.node.getComputedLeft();
+        const t = node.node.getComputedTop();
+        for (const child of node.children) {
+            const hit = this._findFrontHit(child, x - l, y - t, slope, face);
+            if (hit && (!front || hit.entry >= front.entry)) front = hit;
+        }
+        return front;
     }
 
     emitEvent(
@@ -1545,7 +1720,8 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         x: number,
         y: number,
         e: Event,
-        source: unknown = DEFAULT_INPUT_SOURCE
+        source: unknown = DEFAULT_INPUT_SOURCE,
+        slope: RaySlope = STRAIGHT
     ): NodeWrapper | null {
         const root = this.ctx?.root;
         if (!root) return null;
@@ -1567,12 +1743,13 @@ export abstract class ReactUiBase extends Component implements ReactComp {
                         if (down) w.pressPending = true;
                         this.ctx!.pressing.add(w);
                     }
-                    event?.({x, y, e});
+                    event?.({...pointOnFace(w, x, y, slope), e});
                     return true;
                 }
                 return false;
             },
-            release
+            release,
+            slope
         );
         if (this.ctx?.root !== root) return null;
         if (DEBUG_EVENTS) {
@@ -1590,7 +1767,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         this.onMove(this._screenPointerEvent(e));
     }
 
-    onMove = ({x, y, e}: {x: number; y: number; e: any}) => {
+    onMove = ({x, y, e, slope}: {x: number; y: number; e: any; slope?: RaySlope}) => {
         const ctx = this.ctx;
         const root = ctx?.root;
         if (!root) return null;
@@ -1598,12 +1775,18 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         const cur = (this.curGen = this.curGen ^ 0x1);
         /* Clear hovering flag */
         ctx.wrappers.forEach((w) => (w.hovering![cur] = false));
-        const target = this.emitEvent('onMove', x, y, e);
+        const target = this.emitEvent('onMove', x, y, e, undefined, slope);
         if (this.ctx?.root !== root) return null;
-        this.updateHoverState(x, y, e, target);
+        this.updateHoverState(x, y, e, target, slope);
     };
 
-    updateHoverState(x: number, y: number, e: PointerEvent, node?: NodeWrapper | null) {
+    updateHoverState(
+        x: number,
+        y: number,
+        e: PointerEvent,
+        node?: NodeWrapper | null,
+        slope: RaySlope = STRAIGHT
+    ) {
         const cur = this.curGen;
         const other = cur ^ 0x1;
         while (node) {
@@ -1615,7 +1798,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             if (hovering != w.hovering![other]) {
                 const event = hovering ? w?.props.onHover : w?.props.onUnhover;
                 if (event !== undefined) {
-                    event({x, y, e});
+                    event({...pointOnFace(w, x, y, slope), e});
                     return true;
                 }
             }
@@ -1623,18 +1806,18 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     }
 
     /** 'click' event listener */
-    onClick = (e: {x: number; y: number; e: EventTypes}) => {
-        const t = this.emitEvent('onClick', e.x, e.y, e.e);
+    onClick = (e: {x: number; y: number; e: EventTypes; slope?: RaySlope}) => {
+        const t = this.emitEvent('onClick', e.x, e.y, e.e, undefined, e.slope);
         return t;
     };
 
-    onDown = (e: {x: number; y: number; e: EventTypes; source?: unknown}) => {
-        const t = this.emitEvent('onDown', e.x, e.y, e.e, e.source);
+    onDown = (e: PointerInput) => {
+        const t = this.emitEvent('onDown', e.x, e.y, e.e, e.source, e.slope);
         return t;
     };
 
-    onUp = (e: {x: number; y: number; e: EventTypes; source?: unknown}) => {
-        const t = this.emitEvent('onUp', e.x, e.y, e.e, e.source);
+    onUp = (e: PointerInput) => {
+        const t = this.emitEvent('onUp', e.x, e.y, e.e, e.source, e.slope);
         return t;
     };
 
@@ -1702,11 +1885,25 @@ export abstract class ReactUiBase extends Component implements ReactComp {
 
     private _screenPointerEvent(e: PointerEvent) {
         const {left, top} = this.engine.canvas.getBoundingClientRect();
-        return {
-            x: this._dpiAdjust(e.clientX - left),
-            y: this._dpiAdjust(e.clientY - top),
-            e,
-        };
+        const x = this._dpiAdjust(e.clientX - left);
+        const y = this._dpiAdjust(e.clientY - top);
+        return {x, y, e, slope: this._getScreenSlope(x, y)};
+    }
+
+    /** Slope of the ray from the eye through a point of a screen-space UI. */
+    private _getScreenSlope(x: number, y: number): RaySlope {
+        if (this._viewComponent?.projectionType !== ProjectionType.Perspective) {
+            return STRAIGHT;
+        }
+        /* The UI is a child of the view without rotation, and the eye is at its origin. */
+        const position = this.object.getPositionLocal(tempDirection);
+        const [sx, sy, sz] = this.object.getScalingLocal(tempScale);
+        return computeRaySlope(
+            -position[0] / sx - x * this.scaling[0],
+            -position[1] / sy + y * this.scaling[1],
+            -position[2] / sz,
+            this.scaling
+        );
     }
 
     private _usePhysx(): boolean {

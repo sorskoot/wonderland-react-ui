@@ -610,6 +610,52 @@ describe('Screen input', () => {
         }
     });
 
+    it('hits raised nodes where they are seen, and nothing behind them', async () => {
+        const host = createRenderHost();
+        const ui = new ScreenUI(mock<Prefab>());
+        const renderer = await initializeRenderer();
+        const root = vi.fn();
+        const raised = vi.fn();
+        const label = vi.fn();
+        const flat = vi.fn();
+        const size = {width: 100, height: 100};
+        const tree = createElement(
+            'container',
+            {width: 200, height: 100, flexDirection: FlexDirection.Row, onClick: root},
+            createElement(
+                'container',
+                {...size, depth: 40, onClick: raised},
+                createElement('container', {...size, onClick: label})
+            ),
+            createElement('container', {...size, onClick: flat})
+        );
+        const e = new PointerEvent('click') as any;
+        const click = (x: number, slope: [number, number]) => {
+            [root, raised, label, flat].forEach((f) => f.mockClear());
+            ui.onClick({x, y: 50, e, slope});
+            return [root, raised, label, flat].map((f) => f.mock.calls.length);
+        };
+        try {
+            renderer.render(tree, host.owner);
+            host.context.root!.node.calculateLayout(200, 100);
+            host.context.maxHeight = host.context.computeMaxHeight();
+            expect(host.context.maxHeight).toBe(40);
+            ui.setContext(host.context);
+
+            expect(click(50, [0, 0])).toEqual([1, 1, 1, 0]);
+            expect(click(150, [0, 0])).toEqual([1, 0, 0, 1]);
+            /* From the right: the wall is hit first, not the label on the face */
+            expect(click(90, [1, 0])).toEqual([1, 1, 0, 0]);
+            /* From the left: the raised node covers the base of the flat one */
+            expect(click(120, [-1, 0])).toEqual([1, 1, 1, 0]);
+            /* Events report where the face was hit */
+            expect(raised.mock.calls[0][0].x).toBeCloseTo(80, 1);
+            expect(click(150, [-1, 0])).toEqual([1, 0, 0, 1]);
+        } finally {
+            renderer.unmountRoot();
+        }
+    });
+
     it('releases only the presses of the input source that was released', async () => {
         const host = createRenderHost();
         const ui = new ScreenUI(mock<Prefab>());
@@ -785,7 +831,12 @@ describe('Screen input', () => {
                 ['pointerup', onUp],
             ] as const) {
                 const event = dispatch(type);
-                expect(handler).toHaveBeenCalledWith({x: 15 * dpr, y: 10 * dpr, e: event});
+                expect(handler).toHaveBeenCalledWith({
+                    x: 15 * dpr,
+                    y: 10 * dpr,
+                    e: event,
+                    slope: [0, 0],
+                });
             }
             dispatch('pointerdown', false);
             expect(onDown).toHaveBeenCalledOnce();
