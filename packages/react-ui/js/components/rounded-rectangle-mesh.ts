@@ -270,6 +270,90 @@ export function roundedRectangleOutline(
 }
 
 /**
+ * Walls of an extruded rounded rectangle, from z = 0 to z = 1, so that scaling the object
+ * along z changes the depth without touching the mesh. The walls follow the outer edge of
+ * the outline that `roundedRectangleOutline()` draws for the same `borderSize`.
+ */
+export function roundedRectangleSides(
+    engine: WonderlandEngine,
+    width: number,
+    height: number,
+    roundness: number,
+    resolution: number,
+    borderSize = 0,
+    corners = {tl: true, tr: true, br: true, bl: true},
+    oldMesh?: Mesh | null
+): Mesh {
+    const ring = 4 * (resolution + 1);
+    /* The first column is repeated, so texture coordinates can wrap around. */
+    const columns = ring + 1;
+    const vertexCount = 2 * columns;
+
+    let mesh = oldMesh && oldMesh.vertexCount === vertexCount ? oldMesh : null;
+    if (!mesh) {
+        const indexData = new Uint16Array(ring * 6);
+        for (let i = 0; i < ring; ++i) {
+            const [a, b] = [2 * i, 2 * (i + 1)];
+            /* Clockwise around the outline, seen from the front; facing outwards. */
+            indexData.set([a, a + 1, b, b, a + 1, b + 1], i * 6);
+        }
+        mesh = engine.meshes.create({
+            indexData,
+            vertexCount,
+            indexType: MeshIndexType.UnsignedShort,
+        });
+    }
+
+    const pos = mesh.attribute(MeshAttribute.Position)!;
+    const norm = mesh.attribute(MeshAttribute.Normal);
+    const texCoords = mesh.attribute(MeshAttribute.TextureCoordinate);
+
+    const iw = width * 0.5 - roundness;
+    const ih = height * 0.5 - roundness;
+    const radius = roundness + borderSize;
+    /* Center, start direction and rounding of each corner, clockwise from the top left */
+    const quarters = [
+        {cx: -iw, cy: ih, start: Math.PI, round: corners.tl},
+        {cx: iw, cy: ih, start: Math.PI / 2, round: corners.tr},
+        {cx: iw, cy: -ih, start: 0, round: corners.br},
+        {cx: -iw, cy: -ih, start: -Math.PI / 2, round: corners.bl},
+    ];
+    const points: {x: number; y: number; nx: number; ny: number}[] = [];
+    for (const {cx, cy, start, round} of quarters) {
+        for (let i = 0; i <= resolution; ++i) {
+            const angle = start - (Math.PI / 2) * (i / resolution);
+            const nx = Math.cos(angle);
+            const ny = Math.sin(angle);
+            const middle = start - Math.PI / 4;
+            /* A square corner keeps the normals of both edges at one point. */
+            const dx = round ? nx : Math.sign(Math.cos(middle));
+            const dy = round ? ny : Math.sign(Math.sin(middle));
+            /* Square corners of the outline ignore the border, see above. */
+            const r = round ? radius : roundness;
+            points.push({x: cx + dx * r, y: cy + dy * r, nx, ny});
+        }
+    }
+    points.push(points[0]);
+
+    const lengths = [0];
+    for (let i = 1; i < columns; ++i) {
+        const [a, b] = [points[i - 1], points[i]];
+        lengths.push(lengths[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
+    }
+    const perimeter = lengths[columns - 1] || 1;
+    points.forEach(({x, y, nx, ny}, i) => {
+        for (let z = 0; z < 2; ++z) {
+            pos.set(2 * i + z, [x, y, z]);
+            norm?.set(2 * i + z, [nx, ny, 0]);
+            texCoords?.set(2 * i + z, [lengths[i] / perimeter, z]);
+        }
+    });
+
+    mesh.update();
+    return mesh;
+}
+
+/**
  * rounded-rectangle-mesh
  */
 export class RoundedRectangleMesh extends Component {

@@ -270,6 +270,8 @@ describe('React reconciliation', () => {
         yogaNode.getComputedHeight = vi.fn(() => height);
         const wrapper = mock<NodeWrapper>();
         wrapper.tag = 'roundedRectangle';
+        wrapper.content = null;
+        wrapper.sides = null;
         wrapper.node = yogaNode;
         wrapper.object = object;
         wrapper.parent = null;

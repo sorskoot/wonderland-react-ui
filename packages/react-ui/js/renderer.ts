@@ -4,6 +4,7 @@ import {
     CollisionComponent,
     Component,
     Material,
+    MeshComponent,
     PhysXComponent,
     Shape,
     ProjectionType,
@@ -80,6 +81,7 @@ import {
 import {
     roundedRectangle,
     roundedRectangleOutline,
+    roundedRectangleSides,
 } from './components/rounded-rectangle-mesh.js';
 import {
     computeDimensionsFromBoundingBox,
@@ -87,6 +89,7 @@ import {
 } from './helpers/text-helpers.js';
 import {nineSlice} from './components/nine-slice.js';
 import {computeMeshChildTransforms} from './helpers/mesh-transform-helpers.js';
+import {computeRaisedHeight, stepPress} from './helpers/depth-helpers.js';
 import {
     setPositionCenter,
     setPositionRight,
@@ -199,8 +202,13 @@ export function applyLayoutToSceneGraph(n: NodeWrapper, context: Context, force?
          * themselves still need to be attached to it. Yoga reports a new layout for the
          * root on every pass, so skip the (native) write when the parent is unchanged;
          * the scene caches object wrappers, so an unchanged parent is the same instance. */
-        if (update && c.object && !c.object.isDestroyed && c.object.parent !== n.object) {
-            c.object.parent = n.object;
+        if (
+            update &&
+            c.object &&
+            !c.object.isDestroyed &&
+            c.object.parent !== n.childParent
+        ) {
+            c.object.parent = n.childParent;
         }
     }
 }
@@ -212,12 +220,15 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
         (() => {
             if (n.parent?.object?.isDestroyed) n.parent.object = null;
             const o = context.comp.engine.scene.addObject(
-                n.parent?.object ?? context.comp.object
+                n.parent?.childParent ?? context.comp.object
             );
+            /* These were children of the previous object */
+            n.content = null;
+            n.sides = null;
             return o;
         })();
     n.object = o;
-    o.parent = n.parent?.object ?? context?.comp?.object;
+    o.parent = n.parent?.childParent ?? context?.comp?.object;
     o.resetPositionRotation();
     o.resetScaling();
 
@@ -230,11 +241,20 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
         }
     }
 
+    if (n.props.depth && !n.content && n.tag !== 'text3d') {
+        const content = context.comp.engine.scene.addObject(o);
+        content.name = 'content';
+        const mesh = o.findByNameDirect('mesh')[0];
+        if (mesh) mesh.parent = content;
+        n.content = content;
+    }
+
     if (n.tag === 'mesh' || n.tag === 'roundedRectangle' || n.tag === 'nineSlice') {
+        const front = n.content ?? o;
         const child =
-            o.findByNameDirect('mesh')[0] ??
+            front.findByNameDirect('mesh')[0] ??
             (() => {
-                const child = context.comp.engine.scene.addObject(o);
+                const child = context.comp.engine.scene.addObject(front);
                 child.name = 'mesh';
                 return child;
             })();
@@ -338,6 +358,76 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
             if (transforms.scaling) child.setScalingLocal(transforms.scaling);
         }
         m.mesh = n.props.mesh ?? mesh;
+
+        if (n.content && n.tag !== 'mesh') {
+            applySidesLayout(n, o, context, sw, sh, transforms.position);
+        }
+    }
+    applyRaisedHeight(n, context);
+}
+
+/** Build the walls between the base and the raised front face of a node with `depth`. */
+function applySidesLayout(
+    n: NodeWrapper,
+    o: Object3D,
+    context: Context,
+    sw: number,
+    sh: number,
+    position: [number, number, number]
+) {
+    if (!n.sides) {
+        n.sides = context.comp.engine.scene.addObject(o) as Object3D;
+        n.sides.name = 'sides';
+        n.sides.addComponent(MeshComponent, {});
+    }
+    const m = n.sides.getComponent(MeshComponent)!;
+    m.material = n.props.sideMaterial ?? n.props.borderMaterial ?? n.props.material;
+
+    const scaling = context.comp.scaling as [number, number];
+    /* Only rounded rectangles draw their border outside the layout box. */
+    const isRounded = n.tag === 'roundedRectangle';
+    const p = {
+        ...buildRoundedRectangleMeshProps(
+            isRounded ? n.props : {...n.props, rounding: 0},
+            sw,
+            sh,
+            scaling
+        ),
+        borderSize: isRounded ? (n.props.borderSize ?? 0) * scaling[0] : 0,
+    };
+    if (!propsEqual(n.sidesProps, p)) {
+        m.mesh = roundedRectangleSides(
+            context.comp.engine,
+            p.sw,
+            p.sh,
+            p.rounding,
+            p.resolution,
+            p.borderSize,
+            {tl: p.tl, tr: p.tr, bl: p.bl, br: p.br},
+            n.sidesProps ? m.mesh : null
+        );
+        n.sidesProps = p;
+    }
+    n.sides.setPositionLocal([position[0], position[1], 0]);
+}
+
+/**
+ * Move the front face (and everything on it) to its current height. This is all a press
+ * animation does per frame: two local transform writes, without React, Yoga or meshes.
+ */
+export function applyRaisedHeight(n: NodeWrapper, context: Context) {
+    if (!n.content) return;
+    const height = computeRaisedHeight(
+        n.props.depth,
+        n.props.pressDepth,
+        n.press,
+        context.comp.scaling[0]
+    );
+    n.content.setPositionLocal([0, 0, height]);
+    if (n.sides) {
+        n.sides.getComponent(MeshComponent)!.active = (n.props.depth ?? 0) > 0;
+        /* The walls span z = 0 to 1 and must not be scaled to 0. */
+        n.sides.setScalingLocal([1, 1, Math.max(height, 1e-5)]);
     }
 }
 
@@ -845,6 +935,7 @@ export interface Renderer {
 export function destroyTreeForNode(child: NodeWrapper, ctx: Context) {
     if (ctx.root === child) ctx.root = null;
     ctx.extraRoots.delete(child);
+    ctx.pressing.delete(child);
 
     const childCount = child.children.length ?? 0;
     for (let c = childCount - 1; c >= 0; --c) {
@@ -863,6 +954,8 @@ export function destroyTreeForNode(child: NodeWrapper, ctx: Context) {
         child.object.destroy();
     }
     child.object = null;
+    child.content = null;
+    child.sides = null;
 
     child.ctx?.removeNodeWrapper(child);
 }
@@ -896,6 +989,19 @@ export class NodeWrapper {
     pressedBy = new Set<unknown>();
     /** Dirty flag indicating that layout/props need to be re-applied. */
     dirty = true;
+    /** Holds the front face and the children of a node with `depth`; raised above `object`. */
+    content: Object3D | null = null;
+    /** Holds the walls of a node with `depth`. */
+    sides: Object3D | null = null;
+    /** Properties the walls were last built from. */
+    sidesProps: Record<string, unknown> | null = null;
+    /** Current press progress, from 0 (released) to 1 (pressed). */
+    press = 0;
+
+    /** The object that children's objects are attached to. */
+    get childParent(): Object3D | null {
+        return this.content ?? this.object;
+    }
 
     /**
      * Construct a NodeWrapper.
@@ -923,6 +1029,8 @@ export class Context {
     root: NodeWrapper | null;
     /** Host roots committed beside `root`; they are not laid out. */
     extraRoots = new Set<NodeWrapper>();
+    /** Nodes whose press animation is running. */
+    pressing = new Set<NodeWrapper>();
     config: Config;
     comp: any;
     wrappers: NodeWrapper[] = [];
@@ -941,6 +1049,16 @@ export class Context {
     addNodeWrapper(w: NodeWrapper) {
         this.wrappers.push(w);
         w.ctx = this;
+    }
+
+    /** Advance the running press animations; free when there are none. */
+    updatePresses(dt: number) {
+        for (const w of this.pressing) {
+            const target = w.pressedBy.size > 0 ? 1 : 0;
+            w.press = stepPress(w.press, target, dt, w.props.pressDuration);
+            applyRaisedHeight(w, this);
+            if (w.press === target) this.pressing.delete(w);
+        }
     }
 
     /** Remove a NodeWrapper from this Context's registry. */
@@ -1248,6 +1366,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         if (this.needsUpdate) {
             this.updateLayout();
         }
+        if (this.ctx?.pressing.size) this.ctx.updatePresses(dt ?? 0);
     }
 
     callbacks: Record<string, any> = {};
@@ -1426,6 +1545,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         const root = this.ctx?.root;
         if (!root) return null;
         const release = eventName === 'onUp';
+        const down = eventName === 'onDown';
         const target = this.forEachElementUnderneath(
             root,
             x,
@@ -1434,10 +1554,12 @@ export abstract class ReactUiBase extends Component implements ReactComp {
                 if (this.ctx?.root !== root) return false;
                 if (release && !inside && !w.pressedBy.has(source)) return false;
                 const event = w?.props[eventName];
-                if (event !== undefined) {
-                    if (eventName === 'onDown') w.pressedBy.add(source);
+                const pressable = (down || release) && w.props.pressDepth > 0;
+                if (event !== undefined || pressable) {
+                    if (down) w.pressedBy.add(source);
                     if (release) w.pressedBy.delete(source);
-                    event({x, y, e});
+                    if (pressable) this.ctx!.pressing.add(w);
+                    event?.({x, y, e});
                     return true;
                 }
                 return false;
@@ -1523,6 +1645,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
 
         ctx.wrappers.forEach((w) => {
             if (this.ctx !== ctx || !w.pressedBy.delete(source)) return;
+            if (w.props.pressDepth > 0) ctx.pressing.add(w);
             w.props.onUp?.({x: e.x, y: e.y, e: e.e});
         });
     };

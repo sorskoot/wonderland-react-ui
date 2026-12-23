@@ -79,6 +79,17 @@ export interface YogaNodeProps {
     /* Relative z value to add to the usual increment, to allow widgets to render on top/behind other widgets */
     z?: number;
 
+    /* Height of the front face above the base, in pixel-like units. The front face and all
+     * children are raised; `roundedRectangle` and `nineSlice` also get side walls. */
+    depth?: number;
+    /* How far the front face moves towards the base while pressed, in pixel-like units
+     * (at most `depth`). Animated on the scene objects, without a React update or layout. */
+    pressDepth?: number;
+    /* Duration of a full press or release in seconds, 0.08 by default */
+    pressDuration?: number;
+    /* Material for the side walls; defaults to the border material, then the material */
+    sideMaterial?: Material | null;
+
     top?: ValueTypeNoAuto;
     left?: ValueTypeNoAuto;
     right?: ValueTypeNoAuto;

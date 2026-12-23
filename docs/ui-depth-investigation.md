@@ -1,0 +1,104 @@
+# Giving the UI depth
+
+Investigation and working prototype, December 2026. Main target: world-space UI in VR.
+
+**Conclusion:** it is feasible without engine changes. Give a node real 3D geometry once, then
+animate a press by changing two object transforms per frame, outside React, Yoga and mesh
+generation. The prototype does this. Before release, pointer hits must follow the raised faces.
+
+| At rest | "Button" pressed |
+| --- | --- |
+| ![At rest](images/ui-depth-rest.png) | ![Pressed](images/ui-depth-pressed.png) |
+
+## Why animating through React is slow
+
+A changed prop runs the component, commits it, and sets `needsUpdate`. The layout pass then runs
+Yoga, visits every node, and recomputes the UI bounds and collider. A changed layout value
+(`top`, `margin`) also makes Yoga report new layouts for siblings, whose objects are all rewritten.
+
+Cost per animated frame of one panel, from `test/e2e/depth-cost.spec.ts` (desktop, headless
+Chromium):
+
+| Animated through | 14 nodes | 414 nodes | Engine calls (14 / 414 nodes) |
+| --- | --- | --- | --- |
+| `pressDepth` (prototype) | 0.1 µs | 0.1 µs | 5 / 5 |
+| React, `z` | 18 µs | 134 µs | 63 / 63 |
+| React, `top` | 27 µs | 1134 µs | 105 / 4305 |
+| Button hover color, per change | 16 µs | 135 µs | 70 / 70 |
+
+This is the time in React and `ReactUiBase.update()`. It excludes the engine's own transform
+update and the GPU, and it was not measured on a headset, where the CPU is slower. The prototype's
+cost does not depend on the size of the UI.
+
+Wonderland is well suited to this. Its shaders read each object's transform from a texture
+(`transformations` in `Text.vert`), so moving an object does not touch vertex data. `Mesh.update()`,
+in contrast, uploads the vertices again and is documented as expensive.
+
+## How the prototype works
+
+```tsx
+<Button depth={30} pressDepth={22} sideMaterial={dark} ...>
+```
+
+- `depth`: height of the front face, in the same units as `width`.
+- `pressDepth`: travel of a press, at most `depth`.
+- `pressDuration`: seconds, 0.08 by default.
+- `sideMaterial`: defaults to the border material, then the panel material.
+
+They work on `Panel`, `Button` and `Panel9Slice`. A node with `depth` gets this structure:
+
+```
+node object          positioned by layout, as before
+├─ sides             wall mesh from z = 0 to 1; its z scale is the current height
+└─ content           its z position is the current height
+   ├─ mesh           the existing front face and border
+   └─ children       text, icons, nested panels
+```
+
+This is real geometry, so stereo and viewing from the side need no tricks.
+
+A press marks the node in the event dispatch, and `ReactUiBase.update()` moves `content` and scales
+`sides` until the animation ends. With nothing animating, it only checks an empty set. A layout pass
+during a press keeps the current height. Nodes without `depth` keep their old structure.
+
+A `Button` still re-renders once on press and once on release for its `active` style, not per frame.
+
+## Materials and texture
+
+- **Flat** (the demo's panels): the walls need a different color, or the shape is hard to read.
+- **Phong** (or Physical, not tried): light shades the walls; "Lit" in the images uses the demo's
+  Phong pipeline. It needs lights that reach the UI, and costs more per pixel.
+- **Textures**: 9-slice fronts work. Walls have normals and texture coordinates. Normal maps also
+  need tangents, which the meshes do not write.
+
+## What is left
+
+Needed for VR:
+
+1. **Pointer hits on the raised face.** Hits are tested against the flat layout. In perspective
+   screen space, a click on the center of a raised button's label missed the button. In world space
+   the same click hit, but the error grows with depth and viewing angle. The hit test should follow
+   the cursor's ray to each node's height, and the collider should enclose the deepest node; its
+   thickness is fixed at 0.05.
+2. **A test on a headset**, for frame time and for how the travel and duration feel.
+3. **Beveled edges.** Edges are sharp now. A bevel catches light and helps most in VR, but a bevel
+   must move with the front face rather than be scaled with the walls.
+
+Worth adding:
+
+4. **Finger poke**: the press value can follow a fingertip instead of a timer.
+5. **Hover and active colors without React**, by setting the material color directly.
+6. **Other animations** (position, scale) through the same `content` object, such as the
+   `<Animation>` child idea.
+
+Limits to know about:
+
+- The demo's text pipeline uses depth function `always`, so text shows through raised buttons in
+  front of it. UI with depth should use `less or equal`; this was not tried.
+- The orthographic demos use `always` for panels too. Seen head-on, their walls are invisible
+  anyway, so depth has no effect there.
+- The walls have no back, which is only visible from behind the panel.
+- Each node with `depth` adds two objects and one mesh.
+- Existing bug, found on the way: `z` is applied twice to a panel's own mesh. With `z={0.1}` the
+  mesh sits at 0.101 and its text at 0.001, so nested panels end up behind their parent. Use `depth`
+  to raise a panel with its contents.
