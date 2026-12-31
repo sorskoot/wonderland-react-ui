@@ -205,6 +205,7 @@
                             1.0
                         ],
                         "panelMaterialTextured": "7",
+                        "litMaterialTextured": "200",
                         "nineSliceTexture": "88"
                     }
                 }
@@ -337,6 +338,31 @@
         }
     },
     "materials": {
+        "200": {
+            "name": "UI Lit Textured",
+            "pipeline": "38",
+            "Phong": {
+                "ambientColor": [
+                    0.35,
+                    0.35,
+                    0.35,
+                    1.0
+                ],
+                "diffuseColor": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "specularColor": [
+                    0.2,
+                    0.2,
+                    0.2,
+                    1.0
+                ],
+                "shininess": 30
+            }
+        },
         "DefaultFontMaterial": {
             "link": {
                 "name": "DefaultFontMaterial",

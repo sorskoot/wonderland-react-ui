@@ -1,4 +1,4 @@
-import {Texture} from '@wonderlandengine/api';
+import {Material, Texture} from '@wonderlandengine/api';
 import {property} from '@wonderlandengine/api/decorators.js';
 
 import {Align, FlexDirection, Justify, ReactUiBase, UISpace} from '@wonderlandengine/react-ui';
@@ -180,6 +180,10 @@ export class ReactUi extends ReactUiBase {
 
     @property.texture()
     nineSliceTexture!: Texture;
+
+    /** Lit by the scene's lights, unlike the other panel materials. */
+    @property.material()
+    litMaterialTextured: Material | null = null;
 
     render() {
         return <App comp={this} />;
