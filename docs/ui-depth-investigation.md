@@ -78,6 +78,22 @@ highest node.
 - `test/e2e/depth.spec.ts` checks points on and beside every button, up to 55 degrees off center,
   against the scene's own transforms.
 
+## 3D models
+
+![Weapon menu seen from the side](images/ui-models.png)
+
+`<Model model={object} />` shows the meshes of a scene object, scaled to fit its layout box (props
+in the README). It works like the press animation: the layout pass copies and fits the meshes once,
+then `ReactUiBase.update()` only moves one object per model. Three turning models take 0.4 µs and 9
+engine calls per frame (`test/e2e/models.spec.ts`, desktop); a menu without movement costs nothing.
+
+- A model stays against its panel and moves forward only as far as its current angle needs. Kept at
+  a fixed distance, it appeared beside its card when seen at an angle.
+- Pointer hits use the model's flat layout box, not its shape or its distance to the panel.
+- In perspective screen space, models near the edge of the screen look stretched, like any object
+  there.
+- The orthographic demos' UI pipelines use depth function `always`, which hides models.
+
 ## Materials and texture
 
 - **Flat** (the demo's panels): the walls need a different color, or the shape is hard to read.

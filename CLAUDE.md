@@ -141,8 +141,8 @@ Nearly all logic is in `packages/react-ui/js/renderer.ts`:
   the `wrapWidth` that measuring changed, and `applyToYogaNode` calls `markDirty()` when
   text, font size, wrapping or material change.
 
-Intrinsic host tags: `container`, `mesh`, `roundedRectangle`, `nineSlice`, `text3d` (not
-`text`, which collides with SVG). `HostElements` in `renderer-types.ts` types them for JSX by
+Intrinsic host tags: `container`, `mesh`, `roundedRectangle`, `nineSlice`, `model`,
+`text3d` (not `text`, which collides with SVG). `HostElements` in `renderer-types.ts` types them for JSX by
 augmenting both `React.JSX` (automatic runtime, `@types/react` 18.2.8+ and 19) and the global
 `JSX` namespace (older types); `test/types/` checks this with `npm run test:types` (tsc only,
 also in CI). The components still emit host tags with `React.createElement('tag', ...)`. Panel
@@ -154,6 +154,11 @@ Container/Row/Column/Plane neither clone nor color; Button keeps hover/active st
 Mesh generation lives in `components/rounded-rectangle-mesh.ts` and `components/nine-slice.ts`;
 pure helpers (positioning, mesh transforms, text, prop comparison) are in `js/helpers/` and are
 the main unit-test targets.
+
+`model` nodes (`helpers/model-helpers.ts`) copy the meshes of a scene object under a `pivot` object
+(not with `Object3D.clone(parent)`, which drops the children in 1.6.1 and copies scripts).
+`ReactUiBase.update()` steps the nodes in `ctx.animatedModels`, writing only the pivot's transform;
+`updateHoverState()` starts hover effects through `ctx.updateModelHover()`.
 
 Package exports: `.` → `dist/index.js` (renderer + utils), `./components` →
 `dist/components.js`. A new component needs a re-export from `js/components.ts`; a new

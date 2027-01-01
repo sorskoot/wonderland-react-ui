@@ -3,11 +3,12 @@ import {useRef} from 'react';
 import type {Material, Mesh, Object3D, Texture} from '@wonderlandengine/api';
 import {Align, FlexDirection} from '../../js/index.js';
 import type {HostElements, TextProps} from '../../js/index.js';
-import {Panel, Text} from '../../js/components.js';
+import {Model, Panel, Text} from '../../js/components.js';
 
 declare const material: Material;
 declare const mesh: Mesh;
 declare const texture: Texture;
+declare const object: Object3D;
 
 export function HostElements() {
     const ref = useRef<Object3D>(null);
@@ -30,6 +31,8 @@ export function HostElements() {
             </roundedRectangle>
             <nineSlice material={material} texture={texture} borderSize={10} />
             <mesh material={material} mesh={mesh} z={1} />
+            <model model={object} rotation={[0, 90, 0]} spin={45} />
+            <Model model={object} width={100} height={60} hoverSpin={90} hoverScale={1.2} />
             <Panel rounding={4}>
                 <Text text="Components still work" />
             </Panel>
@@ -46,6 +49,8 @@ export function RejectsWrongProps() {
             <text3d text="x" textAlign="middle" />
             {/* @ts-expect-error text3d takes its text as a prop, not children */}
             <text3d>Hello</text3d>
+            {/* @ts-expect-error rotation takes three angles */}
+            <model model={object} rotation={90} />
             {/* @ts-expect-error not a host element of this renderer */}
             <sprite />
         </container>

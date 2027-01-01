@@ -38,6 +38,7 @@ export type {
     RoundedRectangleProps,
     MeshProps,
     NineSliceProps,
+    ModelProps,
     ReactComp,
     HostElements,
 } from './renderer-types.js';
@@ -91,6 +92,12 @@ import {
 import {nineSlice} from './components/nine-slice.js';
 import {computeMeshChildTransforms} from './helpers/mesh-transform-helpers.js';
 import {computeRaisedHeight, stepPress} from './helpers/depth-helpers.js';
+import {
+    applyModelLayout,
+    findHoverNode,
+    stepModel,
+    type ModelState,
+} from './helpers/model-helpers.js';
 import {
     computeEntryHeight,
     computeRaySlope,
@@ -233,6 +240,7 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
             /* These were children of the previous object */
             n.content = null;
             n.sides = null;
+            n.model = null;
             return o;
         })();
     n.object = o;
@@ -371,6 +379,7 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
             applySidesLayout(n, o, context, sw, sh, transforms.position);
         }
     }
+    if (n.tag === 'model') applyModelLayout(n, n.content ?? o, context);
     applyRaisedHeight(n, context);
 }
 
@@ -947,6 +956,7 @@ export function destroyTreeForNode(child: NodeWrapper, ctx: Context) {
     if (ctx.root === child) ctx.root = null;
     ctx.extraRoots.delete(child);
     ctx.pressing.delete(child);
+    ctx.animatedModels.delete(child);
 
     const childCount = child.children.length ?? 0;
     for (let c = childCount - 1; c >= 0; --c) {
@@ -967,6 +977,7 @@ export function destroyTreeForNode(child: NodeWrapper, ctx: Context) {
     child.object = null;
     child.content = null;
     child.sides = null;
+    child.model = null;
 
     child.ctx?.removeNodeWrapper(child);
 }
@@ -1006,6 +1017,8 @@ export class NodeWrapper {
     sides: Object3D | null = null;
     /** Properties the walls were last built from. */
     sidesProps: Record<string, unknown> | null = null;
+    /** The copy of a scene object shown by a `model` node. */
+    model: ModelState | null = null;
     /** Current press progress, from 0 (released) to 1 (pressed). */
     press = 0;
     /** Finish the press before releasing, so that even a tap within one frame is visible. */
@@ -1074,6 +1087,8 @@ export class Context {
     extraRoots = new Set<NodeWrapper>();
     /** Nodes whose press animation is running. */
     pressing = new Set<NodeWrapper>();
+    /** `model` nodes that are turning or playing a hover effect. */
+    animatedModels = new Set<NodeWrapper>();
     /** Height that `depth` adds at the highest front face, as of the last layout, in pixel-like units. */
     maxHeight = 0;
     config: Config;
@@ -1106,6 +1121,24 @@ export class Context {
             if (w.press === target && (target === 0 || w.pressedBy.size > 0)) {
                 this.pressing.delete(w);
             }
+        }
+    }
+
+    /** Advance the running model animations; free when there are none. */
+    updateModels(dt: number) {
+        for (const w of this.animatedModels) {
+            if (!stepModel(w, this, dt)) this.animatedModels.delete(w);
+        }
+    }
+
+    /** Start or end the hover effects of models after the hover state changed. */
+    updateModelHover(generation: number) {
+        for (const w of this.wrappers) {
+            if (!w.model) continue;
+            const hovered = findHoverNode(w).hovering[generation];
+            if (hovered === w.model.hovered) continue;
+            w.model.hovered = hovered;
+            this.animatedModels.add(w);
         }
     }
 
@@ -1477,6 +1510,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             this.updateLayout();
         }
         if (this.ctx?.pressing.size) this.ctx.updatePresses(dt ?? 0);
+        if (this.ctx?.animatedModels.size) this.ctx.updateModels(dt ?? 0);
     }
 
     callbacks: Record<string, any> = {};
@@ -1800,13 +1834,15 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         node?: NodeWrapper | null,
         slope: RaySlope = STRAIGHT
     ) {
+        const ctx = this.ctx!;
         const cur = this.curGen;
         const other = cur ^ 0x1;
         while (node) {
             node.hovering![cur] = true;
             node = node.parent;
         }
-        this.ctx!.wrappers.forEach((w) => {
+        ctx.updateModelHover(cur);
+        ctx.wrappers.forEach((w) => {
             const hovering = w.hovering![cur];
             if (hovering != w.hovering![other]) {
                 const event = hovering ? w?.props.onHover : w?.props.onUnhover;

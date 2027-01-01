@@ -151,6 +151,37 @@ export interface NineSliceProps extends YogaNodeProps {
     borderTextureSize?: number;
 }
 
+/**
+ * A 3D model in the UI: a copy of the meshes of a scene object, scaled to fit the node.
+ * Its animations only change the transform of that copy, without a React update or layout.
+ */
+export interface ModelProps extends YogaNodeProps {
+    /**
+     * Object whose meshes to show, including those of its children, e.g. from a
+     * `@property.object()`. It may be hidden in the scene by deactivating its meshes. Its
+     * scripts and colliders are not copied; materials are shared. Skinned meshes are shown
+     * without animation.
+     */
+    model?: Object3D | null;
+    /** Rotation at rest as x, y and z angles in degrees, on top of the object's own. */
+    rotation?: readonly [number, number, number];
+    /** Size relative to the largest one that fits the node at every angle; 1 by default */
+    modelScale?: number;
+    /** Degrees per second to turn around the vertical axis. At 0, it turns back to rest. */
+    spin?: number;
+    /**
+     * Like `spin`, while hovered; defaults to `spin`. All hover effects follow the nearest
+     * node that handles pointer events, so a model in a button reacts to the whole button.
+     */
+    hoverSpin?: number;
+    /** Size while hovered, relative to the normal size; 1 by default */
+    hoverScale?: number;
+    /** How far to move towards the viewer while hovered, in pixel-like units */
+    hoverDepth?: number;
+    /** Duration of the hover effects in seconds, 0.15 by default */
+    hoverDuration?: number;
+}
+
 export type ReactComp = Component & {
     needsUpdate: boolean;
     textMaterial: Material;
@@ -165,14 +196,15 @@ export type ReactComp = Component & {
 
 /**
  * The renderer's host elements and their props, for JSX: `<container>`, `<mesh>`,
- * `<roundedRectangle>`, `<nineSlice>` and `<text3d>` (SVG already uses `text`). A ref on a
- * host element receives its `Object3D`.
+ * `<roundedRectangle>`, `<nineSlice>`, `<model>` and `<text3d>` (SVG already uses `text`). A
+ * ref on a host element receives its `Object3D`.
  */
 export interface HostElements {
     container: PropsWithChildren<YogaNodeProps> & RefAttributes<Object3D>;
     mesh: PropsWithChildren<MeshProps> & RefAttributes<Object3D>;
     roundedRectangle: PropsWithChildren<RoundedRectangleProps> & RefAttributes<Object3D>;
     nineSlice: PropsWithChildren<NineSliceProps> & RefAttributes<Object3D>;
+    model: PropsWithChildren<ModelProps> & RefAttributes<Object3D>;
     text3d: TextProps & RefAttributes<Object3D>;
 }
 

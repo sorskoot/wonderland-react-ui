@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- TypeScript support for the host elements in JSX (`<container>`, `<mesh>`, `<roundedRectangle>`, `<nineSlice>`, `<text3d>`), with typed props and `Object3D` refs, exported as `HostElements`. Works with `@types/react` 18 and 19.
+- `Model` component and `<model>` host element: show a 3D model from the scene in the UI, scaled to fit, with spin and hover animations that need no React update or layout.
+- TypeScript support for the host elements in JSX (`<container>`, `<mesh>`, `<roundedRectangle>`, `<nineSlice>`, `<model>`, `<text3d>`), with typed props and `Object3D` refs, exported as `HostElements`. Works with `@types/react` 18 and 19.
 - `borderSize` in `RoundedRectangleProps`, which the renderer already supported.
 - A one-time console warning when a `Panel` or `Panel9Slice` has no material from its props or `MaterialContext`.
 

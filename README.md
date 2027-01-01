@@ -240,6 +240,58 @@ A `Panel` with a 9-slice texture.
 <Panel9Slice width={100} height={100} texture={someNineSliceTexture} />
 ```
 
+### Model
+
+Shows a 3D model from your scene, e.g. a weapon in a menu:
+
+```tsx
+export class WeaponMenu extends ReactUiBase {
+    static TypeName = 'weapon-menu';
+
+    /** Assign the weapon's object in the Wonderland Editor. */
+    @property.object()
+    blaster!: Object3D;
+
+    render() {
+        return (
+            <MaterialContext.Provider value={this}>
+                <Panel width={180} height={200} onClick={() => equip('blaster')}>
+                    <Model
+                        model={this.blaster}
+                        width={160}
+                        height={130}
+                        rotation={[0, 90, 0]}
+                        hoverSpin={120}
+                        hoverScale={1.2}
+                    />
+                    <Text>Blaster</Text>
+                </Panel>
+            </MaterialContext.Provider>
+        );
+    }
+}
+```
+
+The model is scaled to fit `width` and `height` at every angle, so always set both.
+
+| Prop            | Effect                                                                  |
+| --------------- | ----------------------------------------------------------------------- |
+| `rotation`      | Rotation at rest, in degrees around x, y and z                          |
+| `modelScale`    | Size relative to the largest that fits                                  |
+| `spin`          | Degrees per second around the vertical axis                             |
+| `hoverSpin`     | `spin` while hovered; without `spin`, the model turns back afterwards   |
+| `hoverScale`    | Size while hovered, e.g. `1.2`                                          |
+| `hoverDepth`    | Distance to move towards the viewer while hovered                       |
+| `hoverDuration` | Duration of the hover effects in seconds                                |
+
+- These animations don't re-render React or run a layout.
+- Hover effects follow the nearest element that handles pointer events: above, pointing anywhere
+  at the panel turns the blaster. `Model` also takes `onClick`, `onHover` etc. itself.
+- To hide the original in the scene, deactivate its mesh components. Only meshes are copied, not
+  scripts or colliders, and materials are shared with the original. Skinned meshes are shown
+  without animation.
+- The UI's pipelines need a depth function such as `less or equal`. With `always`, as in the
+  orthographic demos, panels are drawn over the model.
 
 ### Host elements
 
@@ -252,6 +304,7 @@ directly in JSX (TypeScript knows their props, and a `ref` receives the `Object3
 | `<roundedRectangle>` | `RoundedRectangleProps`: materials, rounding |
 | `<nineSlice>`        | `NineSliceProps`: material, texture, borders |
 | `<mesh>`             | `MeshProps`: material, mesh                  |
+| `<model>`            | `ModelProps`: model, rotation, spin, hover   |
 | `<text3d>`           | `TextProps`: `text`, font size, alignment    |
 
 ```tsx
