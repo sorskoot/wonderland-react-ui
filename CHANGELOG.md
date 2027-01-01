@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Change
 
+- Combine the two demo projects (`examples/example_worldspace` and `examples/example_screenspace`) into one folder, `examples/demo`, with shared assets and code. It now holds five projects: the world-space and screen-space demos, an orthographic version of each, and a world-space demo with PhysX.
 - Update only the scene objects whose props or layout changed in a layout pass, instead of repositioning every node and regenerating its mesh on each update.
 - Measure unchanged text only once instead of on every layout pass. Text nodes no longer keep their measured size as their width and height style.
 - Catch 2 possible NaN values coming from getComputedWidth and getComputedHeight. Because of this, the scale becomes NaN initially. Any code that depends on that might break.
