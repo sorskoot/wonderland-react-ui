@@ -731,6 +731,9 @@ const HostConfig: HostConfigType<
 
                         const ww = (width * ctx.comp.scaling[0]) / s;
                         t.wrapWidth = ww;
+                        /* Yoga may measure at widths it doesn't use without reporting a
+                         * new layout; let the layout pass restore the final wrap width. */
+                        w.dirty = true;
                         const bb = t.getBoundingBox();
                         const bbWidth = ((bb[2] - bb[0]) * s) / ctx.comp.scaling[0];
                         let bbHeight = ((bb[3] - bb[1]) * s) / ctx.comp.scaling[1];
@@ -1670,9 +1673,6 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             entry !== null &&
             !(front && entry < front.entry - 1e-6 && !isRelated(node, front.node));
         let target = null;
-        if (inside) {
-            node.hovering![this.curGen] = true;
-        }
         if (inside || visitOutside) {
             if (callback(node, inside)) target = node;
         }
@@ -1725,8 +1725,9 @@ export abstract class ReactUiBase extends Component implements ReactComp {
     ): NodeWrapper | null {
         const root = this.ctx?.root;
         if (!root) return null;
+        const press = eventName === 'onDown';
         const release = eventName === 'onUp';
-        const down = eventName === 'onDown';
+        const move = eventName === 'onMove';
         const target = this.forEachElementUnderneath(
             root,
             x,
@@ -1734,19 +1735,31 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             (w, inside) => {
                 if (this.ctx?.root !== root) return false;
                 if (release && !inside && !w.pressedBy.has(source)) return false;
-                const event = w?.props[eventName];
-                const pressable = (down || release) && w.props.pressDepth > 0;
-                if (event !== undefined || pressable) {
-                    if (down) w.pressedBy.add(source);
-                    if (release) w.pressedBy.delete(source);
-                    if (pressable) {
-                        if (down) w.pressPending = true;
-                        this.ctx!.pressing.add(w);
-                    }
-                    event?.({...pointOnFace(w, x, y, slope), e});
+                /* Only moves change hover; updateHoverState() reports it afterwards. A press
+                 * that marked nodes as hovered would cause an onUnhover without onHover. */
+                if (move) {
+                    w.hovering[this.curGen] = true;
+                }
+                const pressable = (press || release) && w.props.pressDepth > 0;
+                /* Nodes that only handle onUp or only animate a press also need to hear about
+                 * a cancelled press. */
+                const pressed = press && (pressable || w.props.onUp !== undefined);
+                if (pressed || (press && w.props.onDown !== undefined)) {
+                    w.pressedBy.add(source);
+                }
+                if (release) {
+                    w.pressedBy.delete(source);
+                }
+                if (pressable) {
+                    if (press) w.pressPending = true;
+                    this.ctx!.pressing.add(w);
+                }
+                const event = w.props[eventName];
+                if (event !== undefined) {
+                    event({...pointOnFace(w, x, y, slope), e});
                     return true;
                 }
-                return false;
+                return pressed || pressable;
             },
             release,
             slope
@@ -1869,9 +1882,13 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         return this.onUp(this._screenPointerEvent(e));
     }
 
-    onPointerCancel(e: PointerEvent): NodeWrapper | null {
-        if (!e.isPrimary) return null;
-        return this.onUp(this._screenPointerEvent(e));
+    /**
+     * 'pointercancel' event listener. The event's position is meaningless (often 0, 0), so
+     * release what is pressed instead of hit-testing it.
+     */
+    onPointerCancel(e: PointerEvent): void {
+        if (!e.isPrimary) return;
+        this.onLeave(this._screenPointerEvent(e));
     }
 
     renderCallback() {
