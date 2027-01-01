@@ -411,7 +411,7 @@
                         "panelMaterialTextured": "7",
                         "space": "world",
                         "width": 640,
-                        "height": 300,
+                        "height": 390,
                         "litMaterial": "207",
                         "pistol": "210",
                         "rifle": "215",
@@ -485,7 +485,10 @@
                     "type": "view"
                 },
                 {
-                    "type": "mouse-look"
+                    "type": "mouse-look",
+                    "mouse-look": {
+                        "mouseButtonIndex": 2
+                    }
                 },
                 {
                     "type": "cursor"

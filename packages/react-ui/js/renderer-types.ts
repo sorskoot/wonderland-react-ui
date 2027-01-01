@@ -193,6 +193,49 @@ export interface ModelProps extends YogaNodeProps {
     hoverDuration?: number;
 }
 
+/**
+ * A horizontal slider. Dragging it only changes transforms of its scene objects, without a
+ * React update or layout. Its node needs a `height`; the thumb is centered in it.
+ */
+export interface SliderProps extends YogaNodeProps {
+    /** Current value. Without it, the slider keeps its own value. */
+    value?: number;
+    /** Initial value without `value` */
+    defaultValue?: number;
+    /** 0 by default */
+    min?: number;
+    /** 1 by default */
+    max?: number;
+    /** Distance between the possible values, counted from `min`; any value by default */
+    step?: number;
+    /** Called with each new value while the thumb is dragged */
+    onChange?: (value: number) => void;
+    /** Called with the value when the thumb is released, if the drag changed it */
+    onChangeEnd?: (value: number) => void;
+
+    /** Height of the track in pixel-like units, 8 by default and at most `thumbSize` */
+    trackHeight?: number;
+    /** Width and height of the thumb in pixel-like units, 28 by default */
+    thumbSize?: number;
+    /** Rounding of the thumb in pixel-like units; a circle by default */
+    thumbRounding?: number;
+    /** Height of the thumb above the track in pixel-like units, flat by default */
+    thumbDepth?: number;
+    /** Size of the thumb's beveled edge in pixel-like units, at most `thumbDepth` */
+    thumbBevel?: number;
+    /** Size of the thumb while hovered or dragged, 1.15 by default */
+    thumbHoverScale?: number;
+
+    trackMaterial?: Material | null;
+    /** Material of the track up to the thumb */
+    fillMaterial?: Material | null;
+    thumbMaterial?: Material | null;
+    /** Material for the walls of the thumb; defaults to `thumbMaterial` */
+    thumbSideMaterial?: Material | null;
+    /** Material for the bevel of the thumb; defaults to `thumbMaterial` */
+    thumbBevelMaterial?: Material | null;
+}
+
 export type ReactComp = Component & {
     needsUpdate: boolean;
     textMaterial: Material;
@@ -207,7 +250,7 @@ export type ReactComp = Component & {
 
 /**
  * The renderer's host elements and their props, for JSX: `<container>`, `<mesh>`,
- * `<roundedRectangle>`, `<nineSlice>`, `<model>` and `<text3d>` (SVG already uses `text`). A
+ * `<roundedRectangle>`, `<nineSlice>`, `<model>`, `<slider>` and `<text3d>` (SVG already uses `text`). A
  * ref on a host element receives its `Object3D`.
  */
 export interface HostElements {
@@ -216,6 +259,7 @@ export interface HostElements {
     roundedRectangle: PropsWithChildren<RoundedRectangleProps> & RefAttributes<Object3D>;
     nineSlice: PropsWithChildren<NineSliceProps> & RefAttributes<Object3D>;
     model: PropsWithChildren<ModelProps> & RefAttributes<Object3D>;
+    slider: SliderProps & RefAttributes<Object3D>;
     text3d: TextProps & RefAttributes<Object3D>;
 }
 

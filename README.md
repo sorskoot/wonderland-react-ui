@@ -260,6 +260,25 @@ without re-rendering React:
 `bevelSegments={1}` makes a flat chamfer instead of a rounded edge. Use a lit material such as
 Phong, or set `sideMaterial` and `bevelMaterial` to other colors, so that the shape is visible.
 
+### Slider
+
+Lets the user choose a number by dragging the thumb or pressing the track:
+
+```jsx
+<Slider width={300} defaultValue={0.5} onChange={(volume) => (audio.volume = volume)} />
+
+<Slider min={0} max={180} step={15} value={speed} onChange={setSpeed} thumbDepth={10} />
+```
+
+Moving the thumb doesn't re-render React or run a layout, so with `defaultValue` a drag costs only
+what `onChange` does. With `value`, the thumb goes back on release unless you set the new value.
+`onChangeEnd` is called once when the thumb is released.
+
+Style it with `trackColor`, `fillColor`, `thumbColor` (or `trackMaterial` etc.), `trackHeight`,
+`thumbSize`, `thumbRounding`, `thumbDepth` and `thumbBevel`. In world space, a drag ends when the
+cursor leaves the UI. On desktop, the `mouse-look` component turns the view with the same button by
+default; set its `mouseButtonIndex` to 2 to look around with the right button instead.
+
 ### Model
 
 Shows a 3D model from your scene, e.g. a weapon in a menu:
@@ -325,6 +344,7 @@ directly in JSX (TypeScript knows their props, and a `ref` receives the `Object3
 | `<nineSlice>`        | `NineSliceProps`: material, texture, borders |
 | `<mesh>`             | `MeshProps`: material, mesh                  |
 | `<model>`            | `ModelProps`: model, rotation, spin, hover   |
+| `<slider>`           | `SliderProps`: range, value, materials       |
 | `<text3d>`           | `TextProps`: `text`, font size, alignment    |
 
 ```tsx

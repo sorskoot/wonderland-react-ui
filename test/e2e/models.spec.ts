@@ -157,7 +157,7 @@ test('turning models costs a few transform writes per frame', async ({page}, tes
         const models = ui.ctx.wrappers.filter((w: any) => w.model);
         for (const w of models) {
             w.model.hovered = true;
-            ui.ctx.animatedModels.add(w);
+            ui.ctx.animatedNodes.add(w);
         }
         /* Finish the hover effect, so that only the turning is left. */
         ui.update(1);

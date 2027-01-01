@@ -39,6 +39,7 @@ export type {
     MeshProps,
     NineSliceProps,
     ModelProps,
+    SliderProps,
     ReactComp,
     HostElements,
 } from './renderer-types.js';
@@ -100,6 +101,14 @@ import {
     stepModel,
     type ModelState,
 } from './helpers/model-helpers.js';
+import {
+    applySliderLayout,
+    endSliderDrag,
+    moveSliderDrag,
+    startSliderDrag,
+    stepSlider,
+    type SliderState,
+} from './helpers/slider-helpers.js';
 import {
     computeEntryHeight,
     computeRaySlope,
@@ -244,6 +253,7 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
             n.sides = null;
             n.bevel = null;
             n.model = null;
+            n.slider = null;
             return o;
         })();
     n.object = o;
@@ -400,6 +410,7 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
         }
     }
     if (n.tag === 'model') applyModelLayout(n, n.content ?? o, context);
+    if (n.tag === 'slider') applySliderLayout(n, n.content ?? o, context);
     applyRaisedHeight(n, context);
 }
 
@@ -1015,7 +1026,7 @@ export function destroyTreeForNode(child: NodeWrapper, ctx: Context) {
     if (ctx.root === child) ctx.root = null;
     ctx.extraRoots.delete(child);
     ctx.pressing.delete(child);
-    ctx.animatedModels.delete(child);
+    ctx.animatedNodes.delete(child);
 
     const childCount = child.children.length ?? 0;
     for (let c = childCount - 1; c >= 0; --c) {
@@ -1038,6 +1049,7 @@ export function destroyTreeForNode(child: NodeWrapper, ctx: Context) {
     child.sides = null;
     child.bevel = null;
     child.model = null;
+    child.slider = null;
 
     child.ctx?.removeNodeWrapper(child);
 }
@@ -1086,6 +1098,8 @@ export class NodeWrapper {
     bevelProps: (SidesProps & {bevel: number; segments: number}) | null = null;
     /** Size of the bevel in scene units, 0 without one. */
     bevelSize = 0;
+    /** The parts and the value of a `slider` node. */
+    slider: SliderState | null = null;
     /** The copy of a scene object shown by a `model` node. */
     model: ModelState | null = null;
     /** Current press progress, from 0 (released) to 1 (pressed). */
@@ -1150,8 +1164,8 @@ export class Context {
     extraRoots = new Set<NodeWrapper>();
     /** Nodes whose press animation is running. */
     pressing = new Set<NodeWrapper>();
-    /** `model` nodes that are turning or playing a hover effect. */
-    animatedModels = new Set<NodeWrapper>();
+    /** `model` and `slider` nodes that are turning or playing a hover effect. */
+    animatedNodes = new Set<NodeWrapper>();
     /** Height that `depth` adds at the highest front face, as of the last layout, in pixel-like units. */
     maxHeight = 0;
     config: Config;
@@ -1187,21 +1201,32 @@ export class Context {
         }
     }
 
-    /** Advance the running model animations; free when there are none. */
-    updateModels(dt: number) {
-        for (const w of this.animatedModels) {
-            if (!stepModel(w, this, dt)) this.animatedModels.delete(w);
+    /** Advance the running model and slider animations; free when there are none. */
+    updateNodes(dt: number) {
+        for (const w of this.animatedNodes) {
+            const running = w.slider ? stepSlider(w, dt) : stepModel(w, this, dt);
+            if (!running) this.animatedNodes.delete(w);
         }
     }
 
-    /** Start or end the hover effects of models after the hover state changed. */
-    updateModelHover(generation: number) {
+    /** Start or end the hover effects of models and sliders after the hover state changed. */
+    updateNodeHover(generation: number) {
         for (const w of this.wrappers) {
-            if (!w.model) continue;
-            const hovered = findHoverNode(w).hovering[generation];
-            if (hovered === w.model.hovered) continue;
-            w.model.hovered = hovered;
-            this.animatedModels.add(w);
+            const state = w.model ?? w.slider;
+            if (!state) continue;
+            const hovered = (w.model ? findHoverNode(w) : w).hovering[generation];
+            if (hovered === state.hovered) continue;
+            state.hovered = hovered;
+            this.animatedNodes.add(w);
+        }
+    }
+
+    /** Move the thumbs that an input source drags, also when it is not on the slider. */
+    dragSliders(source: unknown, x: number, y: number, slope: RaySlope) {
+        for (const w of this.wrappers) {
+            if (w.slider && w.slider.dragSource === source) {
+                moveSliderDrag(w, localPointerX(w, x, y, slope), this);
+            }
         }
     }
 
@@ -1289,7 +1314,7 @@ export class Context {
     }
 }
 
-/** Input passed to `onDown` and `onUp` of `ReactUiBase`. */
+/** Input passed to `onMove`, `onDown` and `onUp` of `ReactUiBase`. */
 interface PointerInput {
     x: number;
     y: number;
@@ -1335,6 +1360,13 @@ function isRelated(a: NodeWrapper, b: NodeWrapper): boolean {
 function pointOnFace(w: NodeWrapper, x: number, y: number, slope: RaySlope) {
     const height = w.faceHeight;
     return {x: x + height * slope[0], y: y + height * slope[1]};
+}
+
+/** Where a pointer's ray meets a node's front face, relative to the left of the node. */
+function localPointerX(w: NodeWrapper, x: number, y: number, slope: RaySlope): number {
+    let left = 0;
+    for (let n: NodeWrapper | null = w; n; n = n.parent) left += n.node.getComputedLeft();
+    return pointOnFace(w, x, y, slope).x - left;
 }
 
 export abstract class ReactUiBase extends Component implements ReactComp {
@@ -1573,7 +1605,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             this.updateLayout();
         }
         if (this.ctx?.pressing.size) this.ctx.updatePresses(dt ?? 0);
-        if (this.ctx?.animatedModels.size) this.ctx.updateModels(dt ?? 0);
+        if (this.ctx?.animatedNodes.size) this.ctx.updateNodes(dt ?? 0);
     }
 
     callbacks: Record<string, any> = {};
@@ -1646,7 +1678,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             );
             target.onMove.add(
                 (_, c, e) => {
-                    this.onMove({...this._getCursorRay(c as Cursor), e});
+                    this.onMove({...this._getCursorRay(c as Cursor), e: e!, source: c});
                 },
                 {id: 'onMove'}
             );
@@ -1840,7 +1872,8 @@ export abstract class ReactUiBase extends Component implements ReactComp {
                 const pressable = (press || release) && w.props.pressDepth > 0;
                 /* Nodes that only handle onUp or only animate a press also need to hear about
                  * a cancelled press. */
-                const pressed = press && (pressable || w.props.onUp !== undefined);
+                const pressed =
+                    press && (pressable || w.slider !== null || w.props.onUp !== undefined);
                 if (pressed || (press && w.props.onDown !== undefined)) {
                     w.pressedBy.add(source);
                 }
@@ -1851,6 +1884,11 @@ export abstract class ReactUiBase extends Component implements ReactComp {
                     if (press) w.pressPending = true;
                     this.ctx!.pressing.add(w);
                 }
+                if (w.slider && press) {
+                    const pointer = localPointerX(w, x, y, slope);
+                    startSliderDrag(w, source, pointer, this.ctx!);
+                }
+                if (release) endSliderDrag(w, source, this.ctx!);
                 const event = w.props[eventName];
                 if (event !== undefined) {
                     event({...pointOnFace(w, x, y, slope), e});
@@ -1877,7 +1915,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         this.onMove(this._screenPointerEvent(e));
     }
 
-    onMove = ({x, y, e, slope}: {x: number; y: number; e: any; slope?: RaySlope}) => {
+    onMove = ({x, y, e, source = DEFAULT_INPUT_SOURCE, slope}: PointerInput) => {
         const ctx = this.ctx;
         const root = ctx?.root;
         if (!root) return null;
@@ -1885,9 +1923,11 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         const cur = (this.curGen = this.curGen ^ 0x1);
         /* Clear hovering flag */
         ctx.wrappers.forEach((w) => (w.hovering![cur] = false));
-        const target = this.emitEvent('onMove', x, y, e, undefined, slope);
+        const target = this.emitEvent('onMove', x, y, e as Event, undefined, slope);
         if (this.ctx?.root !== root) return null;
-        this.updateHoverState(x, y, e, target, slope);
+        this.updateHoverState(x, y, e as PointerEvent, target, slope);
+        if (this.ctx?.root !== root) return null;
+        ctx.dragSliders(source, x, y, slope ?? STRAIGHT);
     };
 
     updateHoverState(
@@ -1904,7 +1944,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
             node.hovering![cur] = true;
             node = node.parent;
         }
-        ctx.updateModelHover(cur);
+        ctx.updateNodeHover(cur);
         ctx.wrappers.forEach((w) => {
             const hovering = w.hovering![cur];
             if (hovering != w.hovering![other]) {
@@ -1949,6 +1989,7 @@ export abstract class ReactUiBase extends Component implements ReactComp {
         ctx.wrappers.forEach((w) => {
             if (this.ctx !== ctx || !w.pressedBy.delete(source)) return;
             if (w.props.pressDepth > 0) ctx.pressing.add(w);
+            endSliderDrag(w, source, ctx);
             w.props.onUp?.({x: e.x, y: e.y, e: e.e});
         });
     };

@@ -107,7 +107,7 @@ function createTemplate(...active: boolean[]) {
 function createNode(props: ModelProps) {
     const context = {
         comp: {scaling: [1, 1], engine: {scene: {addObject: vi.fn(createObject)}}},
-        animatedModels: new Set(),
+        animatedNodes: new Set(),
     } as unknown as Context;
     const node = {
         props,

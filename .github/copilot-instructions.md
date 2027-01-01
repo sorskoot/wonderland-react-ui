@@ -35,7 +35,7 @@ From the repo root:
 ## Conventions
 
 - Follow the [Wonderland Engine guidelines](wonderland-instructions.md).
-- Host tags are `container`, `mesh`, `roundedRectangle`, `nineSlice`, `model`, `text3d`. `HostElements` in
+- Host tags are `container`, `mesh`, `roundedRectangle`, `nineSlice`, `model`, `slider`, `text3d`. `HostElements` in
   `renderer-types.ts` types them for JSX (checked by `npm run test:types`); the library's own
   components emit them with `React.createElement('tag', ...)`.
 - `render()` in a `ReactUiBase` subclass must wrap its tree in

@@ -7,6 +7,7 @@ export {Panel} from './components/Panel.js';
 export {Panel9Slice} from './components/Panel9Slice.js';
 export {Plane} from './components/Plane.js';
 export {Row} from './components/Row.js';
+export {Slider} from './components/Slider.js';
 export {Text} from './components/Text.js';
 export {ProgressBar} from './components/ProgressBar.js';
 

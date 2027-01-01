@@ -1,4 +1,4 @@
-import {Material, Object3D} from '@wonderlandengine/api';
+import {LightComponent, Material, Object3D} from '@wonderlandengine/api';
 import {property} from '@wonderlandengine/api/decorators.js';
 import {Align, Justify, ReactUiBase} from '@wonderlandengine/react-ui';
 import {
@@ -7,9 +7,12 @@ import {
     Model,
     Panel,
     Row,
+    Slider,
     Text,
 } from '@wonderlandengine/react-ui/components';
 import React, {useMemo, useState} from 'react';
+
+const thumb = {thumbSize: 32, thumbDepth: 10, trackHeight: 10};
 
 interface PhongMaterial {
     diffuseColor: number[];
@@ -18,6 +21,15 @@ interface PhongMaterial {
 
 const Menu = ({comp}: {comp: WeaponMenu}) => {
     const [equipped, setEquipped] = useState<string | null>(null);
+    const [turnSpeed, setTurnSpeed] = useState(120);
+    /* The lights and their intensities in the project */
+    const lights = useMemo(
+        () =>
+            comp.scene
+                .getComponents(LightComponent)
+                .map((light) => ({light, intensity: light.intensity})),
+        []
+    );
     /* Light shades the walls and bevels, so they need no colors of their own. */
     const [card, selectedCard] = useMemo(
         () =>
@@ -42,7 +54,7 @@ const Menu = ({comp}: {comp: WeaponMenu}) => {
         <MaterialContext.Provider value={comp}>
             <Panel
                 width={640}
-                height={300}
+                height={390}
                 padding={20}
                 rounding={30}
                 resolution={8}
@@ -75,13 +87,41 @@ const Menu = ({comp}: {comp: WeaponMenu}) => {
                                     width={150}
                                     height={130}
                                     rotation={[0, 90, 0]}
-                                    hoverSpin={120}
+                                    hoverSpin={turnSpeed}
                                     hoverScale={1.15}
                                     hoverDepth={20}
                                 />
                                 <Text fontSize={24}>{name}</Text>
                             </Panel>
                         ))}
+                    </Row>
+                    <Row width="100%" justifyContent={Justify.SpaceBetween}>
+                        {/* Updates React for each new value, to show it */}
+                        <Column width={285} rowGap={6}>
+                            <Text fontSize={20}>{`Turn speed: ${turnSpeed}°/s`}</Text>
+                            <Slider
+                                min={0}
+                                max={360}
+                                step={15}
+                                value={turnSpeed}
+                                onChange={setTurnSpeed}
+                                {...thumb}
+                            />
+                        </Column>
+                        {/* Keeps its own value and changes the lights without React */}
+                        <Column width={285} rowGap={6}>
+                            <Text fontSize={20}>Light</Text>
+                            <Slider
+                                max={2}
+                                defaultValue={1}
+                                onChange={(brightness) => {
+                                    for (const {light, intensity} of lights) {
+                                        light.intensity = brightness * intensity;
+                                    }
+                                }}
+                                {...thumb}
+                            />
+                        </Column>
                     </Row>
                 </Column>
             </Panel>

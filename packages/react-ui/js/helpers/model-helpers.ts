@@ -182,7 +182,7 @@ function copyModel(
 export function destroyModel(n: NodeWrapper, context: Context) {
     if (n.model && !n.model.pivot.isDestroyed) n.model.pivot.destroy();
     n.model = null;
-    context.animatedModels.delete(n);
+    context.animatedNodes.delete(n);
 }
 
 /** Create, replace, fit and position the copy shown by a `model` node. */
@@ -237,7 +237,7 @@ export function applyModelLayout(n: NodeWrapper, parent: Object3D, context: Cont
 
     applyModelPose(n, context);
     /* The props may have started an animation; it stops by itself if not. */
-    context.animatedModels.add(n);
+    context.animatedNodes.add(n);
 }
 
 /** Write the current pose: three transform writes, without React or layout. */

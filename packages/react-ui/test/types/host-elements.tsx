@@ -3,7 +3,7 @@ import {useRef} from 'react';
 import type {Material, Mesh, Object3D, Texture} from '@wonderlandengine/api';
 import {Align, FlexDirection} from '../../js/index.js';
 import type {HostElements, TextProps} from '../../js/index.js';
-import {Model, Panel, Text} from '../../js/components.js';
+import {Model, Panel, Slider, Text} from '../../js/components.js';
 
 declare const material: Material;
 declare const mesh: Mesh;
@@ -33,6 +33,8 @@ export function HostElements() {
             <mesh material={material} mesh={mesh} z={1} />
             <model model={object} rotation={[0, 90, 0]} spin={45} />
             <Model model={object} width={100} height={60} hoverSpin={90} hoverScale={1.2} />
+            <slider height={30} defaultValue={0.5} onChange={(v) => v.toFixed()} />
+            <Slider min={0} max={10} step={1} value={3} trackColor="#222" />
             <Panel rounding={4}>
                 <Text text="Components still work" />
             </Panel>
@@ -51,6 +53,8 @@ export function RejectsWrongProps() {
             <text3d>Hello</text3d>
             {/* @ts-expect-error rotation takes three angles */}
             <model model={object} rotation={90} />
+            {/* @ts-expect-error a slider has a single value */}
+            <slider value={[1, 2]} />
             {/* @ts-expect-error not a host element of this renderer */}
             <sprite />
         </container>
