@@ -412,6 +412,7 @@
                         "space": "world",
                         "width": 640,
                         "height": 300,
+                        "litMaterial": "207",
                         "pistol": "210",
                         "rifle": "215",
                         "blaster": "222"
@@ -757,6 +758,31 @@
         }
     },
     "materials": {
+        "207": {
+            "name": "UI Lit",
+            "pipeline": "37",
+            "Phong": {
+                "ambientColor": [
+                    0.2,
+                    0.2,
+                    0.2,
+                    1
+                ],
+                "diffuseColor": [
+                    1,
+                    1,
+                    1,
+                    1
+                ],
+                "specularColor": [
+                    0.25,
+                    0.25,
+                    0.25,
+                    1
+                ],
+                "shininess": 30
+            }
+        },
         "201": {
             "name": "Weapon Steel",
             "pipeline": "37",

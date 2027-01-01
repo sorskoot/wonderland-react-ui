@@ -91,6 +91,16 @@ export interface YogaNodeProps {
     /* Material for the side walls; defaults to the border material, then the material */
     sideMaterial?: Material | null;
 
+    /* Size of the beveled edge between the front face and the walls of a `roundedRectangle`
+     * or `nineSlice` with `depth`, in pixel-like units (at most `depth`) */
+    bevel?: number;
+    /* Smoothness of the bevel: 1 for a flat chamfer, more for a rounded edge; 4 by default */
+    bevelSegments?: number;
+    /* Material for the bevel; defaults to that of the edge of the front face, or for a
+     * `nineSlice` to `sideMaterial`. Without lighting, it needs another color than the front
+     * face to be visible. */
+    bevelMaterial?: Material | null;
+
     top?: ValueTypeNoAuto;
     left?: ValueTypeNoAuto;
     right?: ValueTypeNoAuto;

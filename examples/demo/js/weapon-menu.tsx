@@ -11,15 +11,27 @@ import {
 } from '@wonderlandengine/react-ui/components';
 import React, {useMemo, useState} from 'react';
 
+interface PhongMaterial {
+    diffuseColor: number[];
+    ambientColor: number[];
+}
+
 const Menu = ({comp}: {comp: WeaponMenu}) => {
     const [equipped, setEquipped] = useState<string | null>(null);
-    const sideMaterial = useMemo(() => {
-        const material = comp.panelMaterial.clone()!;
-        (material as unknown as {setColor(c: number[]): void}).setColor([
-            0.08, 0.1, 0.17, 1,
-        ]);
-        return material as Material;
-    }, []);
+    /* Light shades the walls and bevels, so they need no colors of their own. */
+    const [card, selectedCard] = useMemo(
+        () =>
+            [
+                [0.32, 0.4, 0.66],
+                [0.45, 0.68, 1],
+            ].map((color) => {
+                const material = comp.litMaterial.clone() as unknown as PhongMaterial;
+                material.diffuseColor = [...color, 1];
+                material.ambientColor = [...color.map((c) => 0.7 * c), 1];
+                return material as unknown as Material;
+            }),
+        []
+    );
 
     const weapons: [string, Object3D][] = [
         ['Pistol', comp.pistol],
@@ -49,10 +61,11 @@ const Menu = ({comp}: {comp: WeaponMenu}) => {
                                 padding={10}
                                 rounding={20}
                                 resolution={8}
-                                backgroundColor={name === equipped ? '#4a5f9c' : '#2b3550'}
-                                depth={12}
-                                pressDepth={8}
-                                sideMaterial={sideMaterial}
+                                material={name === equipped ? selectedCard : card}
+                                sideMaterial={name === equipped ? selectedCard : card}
+                                depth={16}
+                                pressDepth={10}
+                                bevel={6}
                                 alignItems={Align.Center}
                                 justifyContent={Justify.SpaceBetween}
                                 onClick={() => setEquipped(name)}
@@ -82,6 +95,10 @@ const Menu = ({comp}: {comp: WeaponMenu}) => {
 export class WeaponMenu extends ReactUiBase {
     static TypeName = 'weapon-menu';
     static InheritProperties = true;
+
+    /** Phong material for the cards; its colors are replaced. */
+    @property.material({required: true})
+    litMaterial!: Material;
 
     /* The weapons' meshes are deactivated, so that they only show up in the menu. */
     @property.object({required: true})

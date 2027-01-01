@@ -240,6 +240,26 @@ A `Panel` with a 9-slice texture.
 <Panel9Slice width={100} height={100} texture={someNineSliceTexture} />
 ```
 
+### Depth and beveled edges
+
+`Panel`, `Button` and `Panel9Slice` can be raised as real 3D geometry, which moves when pressed
+without re-rendering React:
+
+```jsx
+<Panel
+    width={200}
+    height={80}
+    rounding={20}
+    depth={30}
+    pressDepth={20}
+    bevel={6}
+    material={litMaterial}
+/>
+```
+
+`bevelSegments={1}` makes a flat chamfer instead of a rounded edge. Use a lit material such as
+Phong, or set `sideMaterial` and `bevelMaterial` to other colors, so that the shape is visible.
+
 ### Model
 
 Shows a 3D model from your scene, e.g. a weapon in a menu:

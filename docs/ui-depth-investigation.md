@@ -45,6 +45,9 @@ in contrast, uploads the vertices again and is documented as expensive.
 - `pressDepth`: travel of a press, at most `depth`.
 - `pressDuration`: seconds, 0.08 by default.
 - `sideMaterial`: defaults to the border material, then the panel material.
+- `bevel`: size of the edge between the front face and the walls, at most `depth`.
+- `bevelSegments`: 1 for a flat chamfer, more for a rounded edge, 4 by default.
+- `bevelMaterial`: defaults to the material at the edge of the front face.
 
 They work on `Panel`, `Button` and `Panel9Slice`. A node with `depth` gets this structure:
 
@@ -63,6 +66,19 @@ A press marks the node in the event dispatch, and `ReactUiBase.update()` moves `
 during a press keeps the current height. Nodes without `depth` keep their old structure.
 
 A `Button` still re-renders once on press and once on release for its `active` style, not per frame.
+
+### Beveled edges
+
+![Weapon menu with beveled cards](images/ui-bevel.png)
+
+The bevel is one more mesh on the object of the front face, so a press moves both with the same
+transform write; the walls are scaled to end below it. The outline of the panel stays the same and
+the front face shrinks by the size of the bevel.
+
+- With a lit material (Phong), the bevel catches the light without further settings.
+- Without lighting, give it a `bevelMaterial` that is lighter or darker than the front.
+- On a `Panel9Slice`, it uses `sideMaterial`, because the front's stretched texture can't continue
+  on it.
 
 ### Pointer hits
 
@@ -118,14 +134,12 @@ Then open `http://localhost:8080` in the headset's browser.
 Needed for VR:
 
 1. **A test on a headset**, for frame time and for how the travel and duration feel.
-2. **Beveled edges.** Edges are sharp now. A bevel catches light and helps most in VR, but a bevel
-   must move with the front face rather than be scaled with the walls.
 
 Worth adding:
 
-3. **Finger poke**: the press value can follow a fingertip instead of a timer.
-4. **Hover and active colors without React**, by setting the material color directly.
-5. **Other animations** (position, scale) through the same `content` object, such as the
+2. **Finger poke**: the press value can follow a fingertip instead of a timer.
+3. **Hover and active colors without React**, by setting the material color directly.
+4. **Other animations** (position, scale) through the same `content` object, such as the
    `<Animation>` child idea.
 
 Limits to know about:
@@ -136,4 +150,4 @@ Limits to know about:
 - The orthographic demos use `always` for panels too. Seen head-on, their walls are invisible
   anyway, so depth has no effect there.
 - The walls have no back, which is only visible from behind the panel.
-- Each node with `depth` adds two objects and one mesh.
+- Each node with `depth` adds two objects and one mesh, and a bevel another mesh.

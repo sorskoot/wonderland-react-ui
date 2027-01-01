@@ -19,6 +19,21 @@ export function computeRaisedHeight(
     return (depth - travel * eased) * scaling;
 }
 
+/**
+ * Size of a beveled edge in scene units: at most as high as the walls, and small enough to
+ * leave some of the front face.
+ */
+export function computeBevelSize(
+    bevel = 0,
+    depth = 0,
+    width: number,
+    height: number,
+    scaling: number
+): number {
+    const size = Math.min(bevel * scaling, depth * scaling, 0.45 * width, 0.45 * height);
+    return size > 0 ? size : 0;
+}
+
 /** Move `press` linearly towards `target`, taking `duration` seconds for a full press. */
 export function stepPress(
     press: number,

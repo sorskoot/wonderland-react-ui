@@ -312,3 +312,36 @@ test('children are in front of the mesh of their parent, with any z', async ({pa
     });
     for (const gap of Object.values(gaps)) expect(gap).toBeGreaterThan(1e-5);
 });
+
+test('the walls reach up to the bevel, also during a press', async ({page}) => {
+    await openScenario(page, 'depth', 'Lit');
+    await expect.poll(() => raisedHeight(page, 'Lit')).toBeGreaterThan(0);
+
+    const gaps = await page.evaluate(() => {
+        const find = (objects: any[]): any =>
+            objects.reduce(
+                (ui, o) => ui ?? o.getComponent('react-ui') ?? find(o.children),
+                null
+            );
+        const {ctx} = find(window.WL!.scene.children);
+        const beveled = ctx.wrappers.filter((w: any) => w.props.bevel);
+        const result: {size: number; gap: number}[] = [];
+        for (const w of beveled) {
+            for (const press of [0, 0.5]) {
+                w.press = press;
+                w.pressPending = true;
+                ctx.pressing.add(w);
+                ctx.updatePresses(0);
+                const front = w.content.getPositionLocal()[2];
+                const walls = w.sides.getScalingLocal()[2];
+                result.push({size: w.bevelSize, gap: front - w.bevelSize - walls});
+            }
+        }
+        return result;
+    });
+    expect(gaps).toHaveLength(6);
+    for (const {size, gap} of gaps) {
+        expect(size).toBeGreaterThan(0);
+        expect(gap).toBeCloseTo(0, 5);
+    }
+});

@@ -85,6 +85,12 @@ export const ReactUi = scenario(function Depth() {
         return material;
     }, []);
 
+    const light = useMemo(() => {
+        const material = comp.panelMaterial.clone() as any;
+        material.setColor([0.4, 0.85, 0.7, 1]);
+        return material;
+    }, []);
+
     return (
         <Panel
             width={600}
@@ -101,8 +107,16 @@ export const ReactUi = scenario(function Depth() {
                         label="Lit"
                         material={lit?.button}
                         sideMaterial={lit?.button}
+                        bevel={10}
                     />
-                    <PressButton label="Flat" backgroundColor="#2a8" sideMaterial={dark} />
+                    <PressButton
+                        label="Flat"
+                        backgroundColor="#2a8"
+                        sideMaterial={dark}
+                        bevel={8}
+                        bevelSegments={1}
+                        bevelMaterial={light}
+                    />
                 </Row>
                 <Row columnGap={40}>
                     <Button
@@ -131,6 +145,7 @@ export const ReactUi = scenario(function Depth() {
                         depth={30}
                         pressDepth={22}
                         sideMaterial={dark}
+                        bevel={6}
                         justifyContent={Justify.Center}
                     >
                         <Text textAlign="center" fontSize={24} color="#000">

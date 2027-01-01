@@ -269,6 +269,63 @@ export function roundedRectangleOutline(
     return mesh;
 }
 
+interface Corners {
+    tl: boolean;
+    tr: boolean;
+    br: boolean;
+    bl: boolean;
+}
+
+interface OutlinePoint {
+    x: number;
+    y: number;
+    /** Direction out of the rectangle */
+    nx: number;
+    ny: number;
+}
+
+/**
+ * Points along the outer edge of the outline that `roundedRectangleOutline()` draws,
+ * clockwise from the left of the top left corner. The first point is repeated at the end,
+ * so texture coordinates can wrap around.
+ */
+function createOutlinePoints(
+    width: number,
+    height: number,
+    roundness: number,
+    resolution: number,
+    borderSize: number,
+    corners: Corners
+): OutlinePoint[] {
+    const iw = width * 0.5 - roundness;
+    const ih = height * 0.5 - roundness;
+    const radius = roundness + borderSize;
+    /* Center, start direction and rounding of each corner, clockwise from the top left */
+    const quarters = [
+        {cx: -iw, cy: ih, start: Math.PI, round: corners.tl},
+        {cx: iw, cy: ih, start: Math.PI / 2, round: corners.tr},
+        {cx: iw, cy: -ih, start: 0, round: corners.br},
+        {cx: -iw, cy: -ih, start: -Math.PI / 2, round: corners.bl},
+    ];
+    const points: OutlinePoint[] = [];
+    for (const {cx, cy, start, round} of quarters) {
+        for (let i = 0; i <= resolution; ++i) {
+            const angle = start - (Math.PI / 2) * (i / resolution);
+            const nx = Math.cos(angle);
+            const ny = Math.sin(angle);
+            const middle = start - Math.PI / 4;
+            /* A square corner keeps the normals of both edges at one point. */
+            const dx = round ? nx : Math.sign(Math.cos(middle));
+            const dy = round ? ny : Math.sign(Math.sin(middle));
+            /* Square corners of the outline ignore the border, see above. */
+            const r = round ? radius : roundness;
+            points.push({x: cx + dx * r, y: cy + dy * r, nx, ny});
+        }
+    }
+    points.push(points[0]);
+    return points;
+}
+
 /**
  * Walls of an extruded rounded rectangle, from z = 0 to z = 1, so that scaling the object
  * along z changes the depth without touching the mesh. The walls follow the outer edge of
@@ -308,32 +365,14 @@ export function roundedRectangleSides(
     const norm = mesh.attribute(MeshAttribute.Normal);
     const texCoords = mesh.attribute(MeshAttribute.TextureCoordinate);
 
-    const iw = width * 0.5 - roundness;
-    const ih = height * 0.5 - roundness;
-    const radius = roundness + borderSize;
-    /* Center, start direction and rounding of each corner, clockwise from the top left */
-    const quarters = [
-        {cx: -iw, cy: ih, start: Math.PI, round: corners.tl},
-        {cx: iw, cy: ih, start: Math.PI / 2, round: corners.tr},
-        {cx: iw, cy: -ih, start: 0, round: corners.br},
-        {cx: -iw, cy: -ih, start: -Math.PI / 2, round: corners.bl},
-    ];
-    const points: {x: number; y: number; nx: number; ny: number}[] = [];
-    for (const {cx, cy, start, round} of quarters) {
-        for (let i = 0; i <= resolution; ++i) {
-            const angle = start - (Math.PI / 2) * (i / resolution);
-            const nx = Math.cos(angle);
-            const ny = Math.sin(angle);
-            const middle = start - Math.PI / 4;
-            /* A square corner keeps the normals of both edges at one point. */
-            const dx = round ? nx : Math.sign(Math.cos(middle));
-            const dy = round ? ny : Math.sign(Math.sin(middle));
-            /* Square corners of the outline ignore the border, see above. */
-            const r = round ? radius : roundness;
-            points.push({x: cx + dx * r, y: cy + dy * r, nx, ny});
-        }
-    }
-    points.push(points[0]);
+    const points = createOutlinePoints(
+        width,
+        height,
+        roundness,
+        resolution,
+        borderSize,
+        corners
+    );
 
     const lengths = [0];
     for (let i = 1; i < columns; ++i) {
@@ -348,6 +387,109 @@ export function roundedRectangleSides(
             texCoords?.set(2 * i + z, [lengths[i] / perimeter, z]);
         }
     });
+
+    mesh.update();
+    return mesh;
+}
+
+/** Shrink a rectangle by `inset` on every side, keeping its rounded corners parallel. */
+export function insetRectangle<T extends {sw: number; sh: number; rounding?: number}>(
+    props: T,
+    inset: number
+): T {
+    if (inset === 0) return props;
+    const result = {...props, sw: props.sw - 2 * inset, sh: props.sh - 2 * inset};
+    if (props.rounding !== undefined) {
+        result.rounding = Math.max(0, props.rounding - inset);
+    }
+    return result;
+}
+
+/**
+ * Edge between the front face of an extruded rounded rectangle at z = 0 and its walls at
+ * z = -bevel. It starts at the outer edge of the walls that `roundedRectangleSides()`
+ * creates for the same parameters and ends at the front face inset by `bevel`.
+ *
+ * @param segments - 1 for a flat chamfer, more for a rounded edge.
+ */
+export function roundedRectangleBevel(
+    engine: WonderlandEngine,
+    width: number,
+    height: number,
+    roundness: number,
+    resolution: number,
+    borderSize: number,
+    corners: Corners,
+    bevel: number,
+    segments: number,
+    oldMesh?: Mesh | null
+): Mesh {
+    const inset = insetRectangle({sw: width, sh: height, rounding: roundness}, bevel);
+    const outer = createOutlinePoints(
+        width,
+        height,
+        roundness,
+        resolution,
+        borderSize,
+        corners
+    );
+    const inner = createOutlinePoints(
+        inset.sw,
+        inset.sh,
+        inset.rounding,
+        resolution,
+        borderSize,
+        corners
+    );
+    const columns = outer.length;
+    const rows = segments + 1;
+    const vertexCount = columns * rows;
+
+    /* The same number of vertices can be another number of columns and rows. */
+    const indexCount = (columns - 1) * segments * 6;
+    let mesh =
+        oldMesh?.vertexCount === vertexCount && oldMesh.indexData?.length === indexCount
+            ? oldMesh
+            : null;
+    if (!mesh) {
+        const indexData = new Uint16Array(indexCount);
+        let offset = 0;
+        for (let i = 0; i < columns - 1; ++i) {
+            for (let k = 0; k < segments; ++k, offset += 6) {
+                const a = i * rows + k;
+                const b = a + rows;
+                indexData.set([a, a + 1, b, b, a + 1, b + 1], offset);
+            }
+        }
+        mesh = engine.meshes.create({
+            indexData,
+            vertexCount,
+            indexType: MeshIndexType.UnsignedShort,
+        });
+    }
+
+    const pos = mesh.attribute(MeshAttribute.Position)!;
+    const norm = mesh.attribute(MeshAttribute.Normal);
+    const texCoords = mesh.attribute(MeshAttribute.TextureCoordinate);
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    for (let k = 0; k < rows; ++k) {
+        const angle = (Math.PI / 2) * (k / segments);
+        /* From 1 at the walls to 0 at the front face */
+        const out = k === segments ? 0 : Math.cos(angle);
+        const z = bevel * (Math.sin(angle) - 1);
+        const [side, front] =
+            segments === 1 ? [Math.SQRT1_2, Math.SQRT1_2] : [out, Math.sin(angle)];
+        for (let i = 0; i < columns; ++i) {
+            const [a, b] = [inner[i], outer[i]];
+            const x = a.x + (b.x - a.x) * out;
+            const y = a.y + (b.y - a.y) * out;
+            const index = i * rows + k;
+            pos.set(index, [x, y, z]);
+            norm?.set(index, [b.nx * side, b.ny * side, front]);
+            /* Continue the edge of a texture on the front face */
+            texCoords?.set(index, [clamp(x / inset.sw + 0.5), clamp(y / inset.sh + 0.5)]);
+        }
+    }
 
     mesh.update();
     return mesh;

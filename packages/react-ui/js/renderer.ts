@@ -81,7 +81,9 @@ import {
     buildRoundedRectangleMeshProps,
 } from './helpers/mesh-helpers.js';
 import {
+    insetRectangle,
     roundedRectangle,
+    roundedRectangleBevel,
     roundedRectangleOutline,
     roundedRectangleSides,
 } from './components/rounded-rectangle-mesh.js';
@@ -91,7 +93,7 @@ import {
 } from './helpers/text-helpers.js';
 import {nineSlice} from './components/nine-slice.js';
 import {computeMeshChildTransforms} from './helpers/mesh-transform-helpers.js';
-import {computeRaisedHeight, stepPress} from './helpers/depth-helpers.js';
+import {computeBevelSize, computeRaisedHeight, stepPress} from './helpers/depth-helpers.js';
 import {
     applyModelLayout,
     findHoverNode,
@@ -240,6 +242,7 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
             /* These were children of the previous object */
             n.content = null;
             n.sides = null;
+            n.bevel = null;
             n.model = null;
             return o;
         })();
@@ -282,6 +285,16 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
             sw = 0;
             sh = 0;
         }
+        n.bevelSize =
+            n.tag === 'mesh'
+                ? 0
+                : computeBevelSize(
+                      n.props.bevel,
+                      n.props.depth,
+                      sw,
+                      sh,
+                      context.comp.scaling[0]
+                  );
         const transforms = computeMeshChildTransforms(sw, sh, n.tag);
 
         const m = child.getComponent('mesh') ?? child.addComponent('mesh', {} as any);
@@ -289,11 +302,14 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
 
         let mesh = m.mesh;
         if (n.tag === 'roundedRectangle') {
-            const p = buildRoundedRectangleMeshProps(
-                n.props,
-                sw,
-                sh,
-                context.comp.scaling as [number, number]
+            const p = insetRectangle(
+                buildRoundedRectangleMeshProps(
+                    n.props,
+                    sw,
+                    sh,
+                    context.comp.scaling as [number, number]
+                ),
+                n.bevelSize
             );
             const props = (m as any).roundedRectangleProps ?? {};
             const needsUpdate = !propsEqual(props, p);
@@ -346,11 +362,14 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
             child.setPositionLocal(transforms.position);
             if (transforms.resetScaling) child.resetScaling();
         } else if (n.tag === 'nineSlice') {
-            const p = buildNineSliceProps(
-                n.props,
-                sw,
-                sh,
-                context.comp.scaling as [number, number]
+            const p = insetRectangle(
+                buildNineSliceProps(
+                    n.props,
+                    sw,
+                    sh,
+                    context.comp.scaling as [number, number]
+                ),
+                n.bevelSize
             );
             const props = (m as any).nineSliceProps ?? {};
             const needsUpdate = !propsEqual(props, p);
@@ -377,6 +396,7 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
 
         if (n.content && n.tag !== 'mesh') {
             applySidesLayout(n, o, context, sw, sh, transforms.position);
+            applyBevelLayout(n, child, context);
         }
     }
     if (n.tag === 'model') applyModelLayout(n, n.content ?? o, context);
@@ -428,6 +448,44 @@ function applySidesLayout(
     n.sides.setPositionLocal([position[0], position[1], 0]);
 }
 
+/** Build the edge between the walls and the front face, on the object of the front face. */
+function applyBevelLayout(n: NodeWrapper, front: Object3D, context: Context) {
+    if (n.bevel) n.bevel.active = n.bevelSize > 0;
+    if (n.bevelSize === 0) return;
+    if (!n.bevel) {
+        n.bevel = front.addComponent(MeshComponent, {});
+        n.bevelProps = null;
+    }
+
+    const sides = n.sidesProps!;
+    const edgeMaterial =
+        n.tag === 'nineSlice'
+            ? /* Its texture is stretched in a way that can't continue on the bevel. */
+              (n.props.sideMaterial ?? n.props.material)
+            : sides.borderSize > 0
+              ? n.props.borderMaterial
+              : n.props.material;
+    n.bevel.material = n.props.bevelMaterial ?? edgeMaterial;
+
+    const segments = Math.max(1, Math.round(n.props.bevelSegments ?? 4));
+    const p = {...sides, bevel: n.bevelSize, segments};
+    if (!propsEqual(n.bevelProps, p)) {
+        n.bevel.mesh = roundedRectangleBevel(
+            context.comp.engine,
+            p.sw,
+            p.sh,
+            p.rounding,
+            p.resolution,
+            p.borderSize,
+            {tl: p.tl, tr: p.tr, bl: p.bl, br: p.br},
+            p.bevel,
+            p.segments,
+            n.bevelProps ? n.bevel.mesh : null
+        );
+        n.bevelProps = p;
+    }
+}
+
 /**
  * Move the front face (and everything on it) to its current height. This is all a press
  * animation does per frame: two local transform writes, without React, Yoga or meshes.
@@ -443,8 +501,9 @@ export function applyRaisedHeight(n: NodeWrapper, context: Context) {
     n.content.setPositionLocal([0, 0, height]);
     if (n.sides) {
         n.sides.getComponent(MeshComponent)!.active = (n.props.depth ?? 0) > 0;
-        /* The walls span z = 0 to 1 and must not be scaled to 0. */
-        n.sides.setScalingLocal([1, 1, Math.max(height, 1e-5)]);
+        /* The walls span z = 0 to 1 and must not be scaled to 0. They end at the bevel,
+         * which moves with the front face. */
+        n.sides.setScalingLocal([1, 1, Math.max(height - n.bevelSize, 1e-5)]);
     }
 }
 
@@ -977,10 +1036,14 @@ export function destroyTreeForNode(child: NodeWrapper, ctx: Context) {
     child.object = null;
     child.content = null;
     child.sides = null;
+    child.bevel = null;
     child.model = null;
 
     child.ctx?.removeNodeWrapper(child);
 }
+
+/** What the walls of a node with `depth` are built from, in scene units. */
+type SidesProps = ReturnType<typeof buildRoundedRectangleMeshProps> & {borderSize: number};
 
 /**
  * Small wrapper object that pairs a Yoga node with runtime metadata.
@@ -1016,7 +1079,13 @@ export class NodeWrapper {
     /** Holds the walls of a node with `depth`. */
     sides: Object3D | null = null;
     /** Properties the walls were last built from. */
-    sidesProps: Record<string, unknown> | null = null;
+    sidesProps: SidesProps | null = null;
+    /** The beveled edge of a node with `depth`, on the object of the front face. */
+    bevel: MeshComponent | null = null;
+    /** Properties the bevel was last built from. */
+    bevelProps: (SidesProps & {bevel: number; segments: number}) | null = null;
+    /** Size of the bevel in scene units, 0 without one. */
+    bevelSize = 0;
     /** The copy of a scene object shown by a `model` node. */
     model: ModelState | null = null;
     /** Current press progress, from 0 (released) to 1 (pressed). */
