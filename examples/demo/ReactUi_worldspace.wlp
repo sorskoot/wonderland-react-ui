@@ -1,7 +1,537 @@
 {
     "objects": {
+        "260": {
+            "name": "Items"
+        },
+        "261": {
+            "name": "Sword",
+            "parent": "260",
+            "translation": [
+                4,
+                1,
+                -2
+            ]
+        },
+        "262": {
+            "name": "Sword Blade",
+            "parent": "261",
+            "translation": [
+                0,
+                0.28,
+                0
+            ],
+            "scaling": [
+                0.006,
+                0.25,
+                0.025
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "201"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "263": {
+            "name": "Sword Guard",
+            "parent": "261",
+            "translation": [
+                0,
+                0.02,
+                0
+            ],
+            "scaling": [
+                0.015,
+                0.015,
+                0.09
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "250"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "264": {
+            "name": "Sword Handle",
+            "parent": "261",
+            "translation": [
+                0,
+                -0.07,
+                0
+            ],
+            "scaling": [
+                0.014,
+                0.075,
+                0.014
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "11",
+                        "material": "203"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "265": {
+            "name": "Sword Pommel",
+            "parent": "261",
+            "translation": [
+                0,
+                -0.16,
+                0
+            ],
+            "scaling": [
+                0.0225,
+                0.0225,
+                0.0225
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "9",
+                        "material": "250"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "266": {
+            "name": "Shield",
+            "parent": "260",
+            "translation": [
+                5,
+                1,
+                -2
+            ]
+        },
+        "267": {
+            "name": "Shield Rim",
+            "parent": "266",
+            "translation": [
+                0,
+                0,
+                0
+            ],
+            "rotation": [
+                0,
+                0,
+                0.707107,
+                0.707107
+            ],
+            "scaling": [
+                0.25,
+                0.015,
+                0.25
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "11",
+                        "material": "201"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "268": {
+            "name": "Shield Board",
+            "parent": "266",
+            "translation": [
+                0,
+                0,
+                0
+            ],
+            "rotation": [
+                0,
+                0,
+                0.707107,
+                0.707107
+            ],
+            "scaling": [
+                0.22,
+                0.0225,
+                0.22
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "11",
+                        "material": "203"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "269": {
+            "name": "Shield Boss",
+            "parent": "266",
+            "translation": [
+                0,
+                0,
+                0
+            ],
+            "scaling": [
+                0.06,
+                0.07,
+                0.07
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "9",
+                        "material": "250"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "270": {
+            "name": "Potion",
+            "parent": "260",
+            "translation": [
+                6,
+                1,
+                -2
+            ]
+        },
+        "271": {
+            "name": "Potion Bottle",
+            "parent": "270",
+            "translation": [
+                0,
+                0,
+                0
+            ],
+            "scaling": [
+                0.1,
+                0.1,
+                0.1
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "9",
+                        "material": "251"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "272": {
+            "name": "Potion Neck",
+            "parent": "270",
+            "translation": [
+                0,
+                0.115,
+                0
+            ],
+            "scaling": [
+                0.03,
+                0.04,
+                0.03
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "11",
+                        "material": "251"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "273": {
+            "name": "Potion Cork",
+            "parent": "270",
+            "translation": [
+                0,
+                0.17,
+                0
+            ],
+            "scaling": [
+                0.025,
+                0.025,
+                0.025
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "11",
+                        "material": "203"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "274": {
+            "name": "Gem",
+            "parent": "260",
+            "translation": [
+                7,
+                1,
+                -2
+            ]
+        },
+        "275": {
+            "name": "Gem Crown",
+            "parent": "274",
+            "translation": [
+                0,
+                0.05,
+                0
+            ],
+            "scaling": [
+                0.1,
+                0.05,
+                0.1
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "10",
+                        "material": "252"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "276": {
+            "name": "Gem Pavilion",
+            "parent": "274",
+            "translation": [
+                0,
+                -0.1,
+                0
+            ],
+            "rotation": [
+                1,
+                0,
+                0,
+                0
+            ],
+            "scaling": [
+                0.1,
+                0.1,
+                0.1
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "10",
+                        "material": "252"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "277": {
+            "name": "Grenade",
+            "parent": "260",
+            "translation": [
+                8,
+                1,
+                -2
+            ]
+        },
+        "278": {
+            "name": "Grenade Body",
+            "parent": "277",
+            "translation": [
+                0,
+                0,
+                0
+            ],
+            "scaling": [
+                0.08,
+                0.1,
+                0.08
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "9",
+                        "material": "253"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "279": {
+            "name": "Grenade Cap",
+            "parent": "277",
+            "translation": [
+                0,
+                0.11,
+                0
+            ],
+            "scaling": [
+                0.03,
+                0.025,
+                0.03
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "11",
+                        "material": "201"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "280": {
+            "name": "Grenade Lever",
+            "parent": "277",
+            "translation": [
+                0,
+                0.08,
+                0.06
+            ],
+            "scaling": [
+                0.0125,
+                0.06,
+                0.0075
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "201"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "281": {
+            "name": "Coin",
+            "parent": "260",
+            "translation": [
+                9,
+                1,
+                -2
+            ]
+        },
+        "282": {
+            "name": "Coin Edge",
+            "parent": "281",
+            "translation": [
+                0,
+                0,
+                0
+            ],
+            "rotation": [
+                0,
+                0,
+                0.707107,
+                0.707107
+            ],
+            "scaling": [
+                0.1,
+                0.01,
+                0.1
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "11",
+                        "material": "250"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "283": {
+            "name": "Coin Face",
+            "parent": "281",
+            "translation": [
+                0,
+                0,
+                0
+            ],
+            "rotation": [
+                0,
+                0,
+                0.707107,
+                0.707107
+            ],
+            "scaling": [
+                0.075,
+                0.014,
+                0.075
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "11",
+                        "material": "250"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "284": {
+            "name": "Inventory",
+            "translation": [
+                -5.025,
+                2.75,
+                0.322
+            ],
+            "rotation": [
+                0,
+                0.244461,
+                0,
+                0.969659
+            ],
+            "scaling": [
+                0.25,
+                0.25,
+                0.25
+            ],
+            "components": [
+                {
+                    "type": "inventory",
+                    "inventory": {
+                        "textMaterial": "205",
+                        "panelMaterial": "26",
+                        "panelMaterialTextured": "7",
+                        "space": "world",
+                        "width": 700,
+                        "height": 760,
+                        "litMaterial": "207",
+                        "items": "260"
+                    }
+                }
+            ]
+        },
         "210": {
             "name": "Pistol",
+            "parent": "260",
             "translation": [
                 1,
                 1,
@@ -106,6 +636,7 @@
         },
         "215": {
             "name": "Rifle",
+            "parent": "260",
             "translation": [
                 2,
                 1,
@@ -258,6 +789,7 @@
         },
         "222": {
             "name": "Blaster",
+            "parent": "260",
             "translation": [
                 3,
                 1,
@@ -761,6 +1293,106 @@
         }
     },
     "materials": {
+        "250": {
+            "name": "Item Gold",
+            "pipeline": "37",
+            "Phong": {
+                "ambientColor": [
+                    0.63,
+                    0.455,
+                    0.105,
+                    1
+                ],
+                "diffuseColor": [
+                    0.9,
+                    0.65,
+                    0.15,
+                    1
+                ],
+                "specularColor": [
+                    0.4,
+                    0.4,
+                    0.4,
+                    1
+                ],
+                "shininess": 40
+            }
+        },
+        "251": {
+            "name": "Item Red",
+            "pipeline": "37",
+            "Phong": {
+                "ambientColor": [
+                    0.595,
+                    0.056,
+                    0.084,
+                    1
+                ],
+                "diffuseColor": [
+                    0.85,
+                    0.08,
+                    0.12,
+                    1
+                ],
+                "specularColor": [
+                    0.4,
+                    0.4,
+                    0.4,
+                    1
+                ],
+                "shininess": 40
+            }
+        },
+        "252": {
+            "name": "Item Purple",
+            "pipeline": "37",
+            "Phong": {
+                "ambientColor": [
+                    0.385,
+                    0.105,
+                    0.595,
+                    1
+                ],
+                "diffuseColor": [
+                    0.55,
+                    0.15,
+                    0.85,
+                    1
+                ],
+                "specularColor": [
+                    0.4,
+                    0.4,
+                    0.4,
+                    1
+                ],
+                "shininess": 40
+            }
+        },
+        "253": {
+            "name": "Item Green",
+            "pipeline": "37",
+            "Phong": {
+                "ambientColor": [
+                    0.14,
+                    0.252,
+                    0.084,
+                    1
+                ],
+                "diffuseColor": [
+                    0.2,
+                    0.36,
+                    0.12,
+                    1
+                ],
+                "specularColor": [
+                    0.4,
+                    0.4,
+                    0.4,
+                    1
+                ],
+                "shininess": 40
+            }
+        },
         "207": {
             "name": "UI Lit",
             "pipeline": "37",

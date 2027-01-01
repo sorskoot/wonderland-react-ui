@@ -93,6 +93,7 @@ import {
     computeTextScaleAndWrap,
 } from './helpers/text-helpers.js';
 import {nineSlice} from './components/nine-slice.js';
+import {MeshCache, type MeshEntry} from './helpers/mesh-cache.js';
 import {computeMeshChildTransforms} from './helpers/mesh-transform-helpers.js';
 import {computeBevelSize, computeRaisedHeight, stepPress} from './helpers/depth-helpers.js';
 import {
@@ -310,6 +311,7 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
         const m = child.getComponent('mesh') ?? child.addComponent('mesh', {} as any);
         m.material = n.props.material;
 
+        const {meshes} = context;
         let mesh = m.mesh;
         if (n.tag === 'roundedRectangle') {
             const p = insetRectangle(
@@ -321,52 +323,43 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
                 ),
                 n.bevelSize
             );
-            const props = (m as any).roundedRectangleProps ?? {};
-            const needsUpdate = !propsEqual(props, p);
-
-            const borderSize = (n.props.borderSize ?? 0) * context.comp.scaling[0];
-            if (needsUpdate) {
-                mesh = roundedRectangle(
+            const corners = {tl: p.tl, tr: p.tr, bl: p.bl, br: p.br};
+            n.meshes.face = meshes.update(n.meshes.face, 'roundedRectangle', p, (old) =>
+                roundedRectangle(
                     context.comp.engine,
                     p.sw,
                     p.sh,
                     p.rounding,
                     p.resolution,
-                    {
-                        tl: p.tl,
-                        tr: p.tr,
-                        bl: p.bl,
-                        br: p.br,
-                    },
-                    mesh
-                );
-                (m as any).roundedRectangleProps = p;
-            }
+                    corners,
+                    old
+                )
+            );
+            mesh = n.meshes.face.mesh;
 
-            const oldBorderSize = (m as any).borderSize ?? 0;
+            const borderSize = (n.props.borderSize ?? 0) * context.comp.scaling[0];
             const bm =
                 child.getComponent('mesh', 1) ?? child.addComponent('mesh', {} as any);
             bm.active = borderSize != 0;
             bm.material = n.props.borderMaterial;
-            if (needsUpdate || oldBorderSize != borderSize) {
-                if (borderSize != 0) {
-                    bm.mesh = roundedRectangleOutline(
-                        context.comp.engine,
-                        p.sw,
-                        p.sh,
-                        p.rounding,
-                        p.resolution,
-                        borderSize,
-                        {
-                            tl: p.tl,
-                            tr: p.tr,
-                            bl: p.bl,
-                            br: p.br,
-                        },
-                        bm.mesh
-                    );
-                }
-                (m as any).borderSize = borderSize;
+            if (borderSize != 0) {
+                n.meshes.border = meshes.update(
+                    n.meshes.border,
+                    'roundedRectangleOutline',
+                    {...p, borderSize},
+                    (old) =>
+                        roundedRectangleOutline(
+                            context.comp.engine,
+                            p.sw,
+                            p.sh,
+                            p.rounding,
+                            p.resolution,
+                            borderSize,
+                            corners,
+                            old
+                        )
+                );
+                bm.mesh = n.meshes.border.mesh;
             }
 
             child.setPositionLocal(transforms.position);
@@ -381,20 +374,17 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
                 ),
                 n.bevelSize
             );
-            const props = (m as any).nineSliceProps ?? {};
-            const needsUpdate = !propsEqual(props, p);
-
-            if (needsUpdate) {
-                mesh = nineSlice(
+            n.meshes.face = meshes.update(n.meshes.face, 'nineSlice', p, (old) =>
+                nineSlice(
                     context.comp.engine,
                     p.sw,
                     p.sh,
                     p.borderSize,
                     p.borderTextureSize,
-                    mesh
-                );
-                (m as any).nineSliceProps = p;
-            }
+                    old
+                )
+            );
+            mesh = n.meshes.face.mesh;
 
             child.setPositionLocal(transforms.position);
             if (transforms.resetScaling) child.resetScaling();
@@ -443,19 +433,24 @@ function applySidesLayout(
         ),
         borderSize: isRounded ? (n.props.borderSize ?? 0) * scaling[0] : 0,
     };
-    if (!propsEqual(n.sidesProps, p)) {
-        m.mesh = roundedRectangleSides(
-            context.comp.engine,
-            p.sw,
-            p.sh,
-            p.rounding,
-            p.resolution,
-            p.borderSize,
-            {tl: p.tl, tr: p.tr, bl: p.bl, br: p.br},
-            n.sidesProps ? m.mesh : null
-        );
-        n.sidesProps = p;
-    }
+    n.meshes.sides = context.meshes.update(
+        n.meshes.sides,
+        'roundedRectangleSides',
+        p,
+        (old) =>
+            roundedRectangleSides(
+                context.comp.engine,
+                p.sw,
+                p.sh,
+                p.rounding,
+                p.resolution,
+                p.borderSize,
+                {tl: p.tl, tr: p.tr, bl: p.bl, br: p.br},
+                old
+            )
+    );
+    m.mesh = n.meshes.sides.mesh;
+    n.sidesProps = p;
     n.sides.setPositionLocal([position[0], position[1], 0]);
 }
 
@@ -465,7 +460,6 @@ function applyBevelLayout(n: NodeWrapper, front: Object3D, context: Context) {
     if (n.bevelSize === 0) return;
     if (!n.bevel) {
         n.bevel = front.addComponent(MeshComponent, {});
-        n.bevelProps = null;
     }
 
     const sides = n.sidesProps!;
@@ -480,21 +474,25 @@ function applyBevelLayout(n: NodeWrapper, front: Object3D, context: Context) {
 
     const segments = Math.max(1, Math.round(n.props.bevelSegments ?? 4));
     const p = {...sides, bevel: n.bevelSize, segments};
-    if (!propsEqual(n.bevelProps, p)) {
-        n.bevel.mesh = roundedRectangleBevel(
-            context.comp.engine,
-            p.sw,
-            p.sh,
-            p.rounding,
-            p.resolution,
-            p.borderSize,
-            {tl: p.tl, tr: p.tr, bl: p.bl, br: p.br},
-            p.bevel,
-            p.segments,
-            n.bevelProps ? n.bevel.mesh : null
-        );
-        n.bevelProps = p;
-    }
+    n.meshes.bevel = context.meshes.update(
+        n.meshes.bevel,
+        'roundedRectangleBevel',
+        p,
+        (old) =>
+            roundedRectangleBevel(
+                context.comp.engine,
+                p.sw,
+                p.sh,
+                p.rounding,
+                p.resolution,
+                p.borderSize,
+                {tl: p.tl, tr: p.tr, bl: p.bl, br: p.br},
+                p.bevel,
+                p.segments,
+                old
+            )
+    );
+    n.bevel.mesh = n.meshes.bevel.mesh;
 }
 
 /**
@@ -1048,6 +1046,10 @@ export function destroyTreeForNode(child: NodeWrapper, ctx: Context) {
     child.content = null;
     child.sides = null;
     child.bevel = null;
+    for (const entry of Object.values({...child.meshes, ...child.slider?.meshes})) {
+        ctx.meshes.release(entry);
+    }
+    child.meshes = {};
     child.model = null;
     child.slider = null;
 
@@ -1090,12 +1092,12 @@ export class NodeWrapper {
     content: Object3D | null = null;
     /** Holds the walls of a node with `depth`. */
     sides: Object3D | null = null;
+    /** Generated meshes, owned through `ctx.meshes`. */
+    meshes: Partial<Record<'face' | 'border' | 'sides' | 'bevel', MeshEntry>> = {};
     /** Properties the walls were last built from. */
     sidesProps: SidesProps | null = null;
     /** The beveled edge of a node with `depth`, on the object of the front face. */
     bevel: MeshComponent | null = null;
-    /** Properties the bevel was last built from. */
-    bevelProps: (SidesProps & {bevel: number; segments: number}) | null = null;
     /** Size of the bevel in scene units, 0 without one. */
     bevelSize = 0;
     /** The parts and the value of a `slider` node. */
@@ -1162,6 +1164,8 @@ export class Context {
     root: NodeWrapper | null;
     /** Host roots committed beside `root`; they are not laid out. */
     extraRoots = new Set<NodeWrapper>();
+    /** Meshes generated for the nodes; equal nodes share them. */
+    meshes = new MeshCache();
     /** Nodes whose press animation is running. */
     pressing = new Set<NodeWrapper>();
     /** `model` and `slider` nodes that are turning or playing a hover effect. */

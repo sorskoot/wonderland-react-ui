@@ -103,6 +103,20 @@ in the README). It works like the press animation: the layout pass copies and fi
 then `ReactUiBase.update()` only moves one object per model. Three turning models take 0.4 µs and 9
 engine calls per frame (`test/e2e/models.spec.ts`, desktop); a menu without movement costs nothing.
 
+The demo's inventory panel (`examples/demo/js/inventory.tsx`) shows 6 to 48 slots with models, and the
+frame times while using it. `test/e2e/inventory-cost.spec.ts` measures it on desktop:
+
+| | Before | Now |
+| --- | --- | --- |
+| Turn 49 models, per frame | 0.01 ms | 0.01 ms |
+| Add 18 slots | 6.7 ms | 3.1 ms |
+| Add 18 slots with models of 20 000 vertices | 20 ms | 3 ms |
+| Meshes left behind by removing 18 slots | 54 | 0 |
+| Materials left behind by removing 18 slots | 36 | 0 |
+
+Adding slots became faster by sharing the meshes of equal panels, reusing materials, and measuring
+each model only once. These times exclude the GPU, which the demo's readout includes.
+
 - A model stays against its panel and moves forward only as far as its current angle needs. Kept at
   a fixed distance, it appeared beside its card when seen at an angle.
 - Pointer hits use the model's flat layout box, not its shape or its distance to the panel.

@@ -19,7 +19,8 @@ Layout:
   `ReactUi_orthographic_worldspace.wlp`, `ReactUi_orthographic_screenspace.wlp` (orthographic
   view, orbital camera, UI pipelines with depth function `always`), plus
   `ReactUi_worldspace_physx.wlp` (world space with PhysX enabled). `ReactUi_worldspace.wlp` also
-  has a weapon menu (`js/weapon-menu.tsx`) showing scene objects with `Model`. `react-ui.tsx` gives the
+  has a weapon menu (`js/weapon-menu.tsx`) and, to its left, an inventory with a frame time readout
+  (`js/inventory.tsx`), showing scene objects with `Model`. `react-ui.tsx` gives the
   panel a fixed size in screen space, because there the root spans the canvas.
   - Each project has its own entry point, `entries/<name>/index.js`, outside the components'
     source path `js/`: the Editor rewrites the `wle:auto-*` blocks of an entry point inside `js/`
@@ -162,6 +163,11 @@ the main unit-test targets.
 `updateHoverState()` starts hover effects through `ctx.updateNodeHover()`. `slider` nodes (`helpers/slider-helpers.ts`)
 keep their value and drag state in `wrapper.slider`; `onMove` passes the input source to
 `ctx.dragSliders()`, so a drag continues outside the node and belongs to one cursor.
+
+Generated meshes come from `ctx.meshes` (`helpers/mesh-cache.ts`): equal nodes share a
+reference-counted mesh, so never write into a node's mesh directly. Components clone materials with
+`useMaterialClone` (`components/use-material-clone.ts`), which reuses clones after unmounting, since
+the engine can't destroy materials.
 
 Package exports: `.` → `dist/index.js` (renderer + utils), `./components` →
 `dist/components.js`. A new component needs a re-export from `js/components.ts`; a new

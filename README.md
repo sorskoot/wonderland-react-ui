@@ -332,6 +332,12 @@ The model is scaled to fit `width` and `height` at every angle, so always set bo
 - The UI's pipelines need a depth function such as `less or equal`. With `always`, as in the
   orthographic demos, panels are drawn over the model.
 
+For menus with many models, such as an inventory:
+
+- Wrap the slots in `React.memo` and pass them stable props, so that selecting one renders only the
+  slots that change (see `examples/demo/js/inventory.tsx`).
+- Give slots a shared `material` instead of a `backgroundColor`, which needs a material per slot.
+
 ### Host elements
 
 The components above are built from the renderer's host elements, which you can also use

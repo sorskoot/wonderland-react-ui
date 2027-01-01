@@ -117,6 +117,34 @@ export function stepAngle(
     return Math.abs(next) < REST_ANGLE ? 0 : next;
 }
 
+/* Reading the vertices is slow for detailed models, and menus often show one repeatedly. */
+const boundsCache = new WeakMap<Object3D, {key: string; bounds: ModelBounds}>();
+
+/** Describe everything that the bounds of a copied model depend on. */
+function describeModel(object: Object3D): string {
+    const meshes = object
+        .getComponents(MeshComponent)
+        .map(({mesh}) => `${mesh?.index}/${mesh?.vertexCount}`);
+    const transform = [
+        ...object.getPositionLocal(vec3.create()),
+        ...object.getRotationLocal(quat.create()),
+        ...object.getScalingLocal(vec3.create()),
+    ];
+    return `${meshes}:${transform}(${object.children.map(describeModel)})`;
+}
+
+/** Bounds of `copy`, from the cache if they were computed for an equal copy of `source`. */
+function getModelBounds(source: Object3D, copy: Object3D): ModelBounds {
+    const key = describeModel(copy);
+    const cached = boundsCache.get(source);
+    if (cached?.key === key) return cached.bounds;
+    const points: number[] = [];
+    collectPoints(copy, null, points);
+    const bounds = computeModelBounds(points);
+    boundsCache.set(source, {key, bounds});
+    return bounds;
+}
+
 /** Collect the vertices of all meshes below `object`, in the space of `object`'s parent. */
 function collectPoints(object: Object3D, parent: mat4 | null, out: number[]) {
     const transform = mat4.fromRotationTranslationScale(
@@ -222,9 +250,7 @@ export function applyModelLayout(n: NodeWrapper, parent: Object3D, context: Cont
         quat.multiply(tempQuat, tempQuat, model.sourceRotation);
         model.copy.setRotationLocal(tempQuat);
         model.copy.setPositionLocal([0, 0, 0]);
-        const points: number[] = [];
-        collectPoints(model.copy, null, points);
-        model.bounds = computeModelBounds(points);
+        model.bounds = getModelBounds(source, model.copy);
         const [x, y, z] = model.bounds.center;
         model.copy.setPositionLocal([-x, -y, -z]);
         model.rotationKey = rotationKey;

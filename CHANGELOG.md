@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Slider` component and `<slider>` host element: choose a number by dragging a thumb, which needs no React update or layout. Supports steps, a controlled `value` or its own state, and a raised thumb.
 - `depth`, `pressDepth`, `pressDuration` and `sideMaterial` props: raise panels and buttons as real 3D geometry, with a press animation that needs no React update or layout. `bevel`, `bevelSegments` and `bevelMaterial` add beveled or chamfered edges.
-- `Model` component and `<model>` host element: show a 3D model from the scene in the UI, scaled to fit, with spin and hover animations that need no React update or layout. The world-space demo shows it in a weapon menu.
+- `Model` component and `<model>` host element: show a 3D model from the scene in the UI, scaled to fit, with spin and hover animations that need no React update or layout. The world-space demo shows it in a weapon menu and an inventory.
 - TypeScript support for the host elements in JSX (`<container>`, `<mesh>`, `<roundedRectangle>`, `<nineSlice>`, `<model>`, `<text3d>`), with typed props and `Object3D` refs, exported as `HostElements`. Works with `@types/react` 18 and 19.
 - `borderSize` in `RoundedRectangleProps`, which the renderer already supported.
 - A one-time console warning when a `Panel` or `Panel9Slice` has no material from its props or `MaterialContext`.
@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Change
 
+- Share generated meshes between equal panels, and free them when the panels are removed. They were never freed before.
+- Reuse the cloned materials of removed components, because Wonderland Engine can't destroy materials. `Panel` only clones a material for its border if it has a `borderSize` or `borderColor`, and no component clones one if it gets a `material`.
 - Combine the two demo projects (`examples/example_worldspace` and `examples/example_screenspace`) into one folder, `examples/demo`, with shared assets and code. It now holds five projects: the world-space and screen-space demos, an orthographic version of each, and a world-space demo with PhysX.
 - Update only the scene objects whose props or layout changed in a layout pass, instead of repositioning every node and regenerating its mesh on each update.
 - Measure unchanged text only once instead of on every layout pass. Text nodes no longer keep their measured size as their width and height style.

@@ -9,6 +9,7 @@ import {Z_INC} from '../constants.js';
 import type {SliderProps} from '../renderer-types.js';
 import type {Context, NodeWrapper} from '../renderer.js';
 import {computeBevelSize, stepPress} from './depth-helpers.js';
+import type {MeshEntry} from './mesh-cache.js';
 import {propsEqual} from './props-helpers.js';
 
 export const DEFAULT_THUMB_SIZE = 28;
@@ -32,6 +33,7 @@ export interface SliderState {
     sides: Object3D;
     /** What the meshes were last built from. */
     meshProps: Record<string, unknown> | null;
+    meshes: Record<string, MeshEntry>;
     value: number;
     /** The input source that drags the thumb, `null` when nothing does. */
     dragSource: unknown;
@@ -105,6 +107,7 @@ function createState(n: NodeWrapper, parent: Object3D, context: Context): Slider
         face: add('face', thumb),
         sides: add('sides', thumb),
         meshProps: null,
+        meshes: {},
         value: (n.props as SliderProps).defaultValue ?? 0,
         dragSource: null,
         grabOffset: 0,
@@ -189,45 +192,58 @@ function buildMeshes(
     const {engine} = context.comp;
     const update = (
         object: Object3D,
+        type: string,
+        params: Record<string, number>,
         create: (oldMesh: Mesh | null) => Mesh,
         index = 0
     ) => {
-        const component = object.getComponent(MeshComponent, index)!;
-        component.mesh = create(slider.meshProps ? component.mesh : null);
+        const name = `${object.name}-${type}`;
+        const entry = context.meshes.update(
+            slider.meshes[name],
+            `slider-${type}`,
+            params,
+            create
+        );
+        slider.meshes[name] = entry;
+        object.getComponent(MeshComponent, index)!.mesh = entry.mesh;
     };
-    const r = p.trackHeight / 2;
+    const updateFront = (object: Object3D, w: number, h: number, r: number) => {
+        /* Square corners need no more than one segment. */
+        const resolution = r > 0 ? RESOLUTION : 1;
+        update(object, 'front', {w, h, r}, (old) =>
+            roundedRectangle(engine, w, h, r, resolution, ROUND, old)
+        );
+    };
+    const {size, trackHeight, rounding, bevel} = p;
     /* The track ends below the thumb's center at both ends of the range. */
-    const trackWidth = p.width - p.size + p.trackHeight;
-    update(slider.track, (old) =>
-        roundedRectangle(engine, trackWidth, p.trackHeight, r, RESOLUTION, ROUND, old)
-    );
-    update(slider.fillStart, (old) =>
-        roundedRectangle(engine, 2 * r, 2 * r, r, RESOLUTION, ROUND, old)
-    );
-    update(slider.fill, (old) =>
-        roundedRectangle(engine, 1, p.trackHeight, 0, 1, ROUND, old)
-    );
+    updateFront(slider.track, p.width - size + trackHeight, trackHeight, trackHeight / 2);
+    updateFront(slider.fillStart, trackHeight, trackHeight, trackHeight / 2);
+    updateFront(slider.fill, 1, trackHeight, 0);
 
-    const face = insetRectangle({sw: p.size, sh: p.size, rounding: p.rounding}, p.bevel);
-    update(slider.face, (old) =>
-        roundedRectangle(engine, face.sw, face.sh, face.rounding, RESOLUTION, ROUND, old)
+    const face = insetRectangle({sw: size, sh: size, rounding}, bevel);
+    updateFront(slider.face, face.sw, face.sh, face.rounding);
+    update(slider.sides, 'sides', {size, rounding}, (old) =>
+        roundedRectangleSides(engine, size, size, rounding, RESOLUTION, 0, ROUND, old)
     );
-    update(slider.sides, (old) =>
-        roundedRectangleSides(engine, p.size, p.size, p.rounding, RESOLUTION, 0, ROUND, old)
-    );
-    if (p.bevel > 0) {
-        const component = slider.face.getComponent(MeshComponent, 1)!;
-        component.mesh = roundedRectangleBevel(
-            engine,
-            p.size,
-            p.size,
-            p.rounding,
-            RESOLUTION,
-            0,
-            ROUND,
-            p.bevel,
-            4,
-            component.mesh
+    if (bevel > 0) {
+        update(
+            slider.face,
+            'bevel',
+            {size, rounding, bevel},
+            (old) =>
+                roundedRectangleBevel(
+                    engine,
+                    size,
+                    size,
+                    rounding,
+                    RESOLUTION,
+                    0,
+                    ROUND,
+                    bevel,
+                    4,
+                    old
+                ),
+            1
         );
     }
     slider.meshProps = p;

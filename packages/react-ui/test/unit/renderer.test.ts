@@ -11,6 +11,7 @@ import {
     ReactUiBase,
     UISpace,
 } from '../../js/renderer.js';
+import {MeshCache} from '../../js/helpers/mesh-cache.js';
 import {mock} from 'vitest-mock-extended';
 import {
     Align,
@@ -252,6 +253,7 @@ describe('React reconciliation', () => {
                     attribute === MeshAttribute.Position ? positions : undefined
                 ),
                 update: vi.fn(),
+                destroy: vi.fn(),
             } as unknown as Mesh;
             meshResources.push({mesh, positions});
             return mesh;
@@ -270,6 +272,7 @@ describe('React reconciliation', () => {
         yogaNode.getComputedHeight = vi.fn(() => height);
         const wrapper = mock<NodeWrapper>();
         wrapper.tag = 'roundedRectangle';
+        wrapper.meshes = {};
         wrapper.content = null;
         wrapper.sides = null;
         wrapper.node = yogaNode;
@@ -285,6 +288,7 @@ describe('React reconciliation', () => {
             borderMaterial: mock(),
         };
         const context = mock<Context>();
+        context.meshes = new MeshCache();
         context.comp = mock<ReactComp>();
         context.comp.object = mock<Object3D>();
         context.comp.engine = engine;

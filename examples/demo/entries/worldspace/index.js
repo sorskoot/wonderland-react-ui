@@ -16,6 +16,7 @@ import {Cursor} from '@wonderlandengine/components';
 import {InputProfile} from '@wonderlandengine/components';
 import {MouseLookComponent} from '@wonderlandengine/components';
 import {WasdControlsComponent} from '@wonderlandengine/components';
+import {Inventory} from './../../js/inventory.tsx';
 import {ReactUi} from './../../js/react-ui.tsx';
 import {WeaponMenu} from './../../js/weapon-menu.tsx';
 /* wle:auto-imports:end */
@@ -88,6 +89,7 @@ engine.registerComponent(Cursor);
 engine.registerComponent(InputProfile);
 engine.registerComponent(MouseLookComponent);
 engine.registerComponent(WasdControlsComponent);
+engine.registerComponent(Inventory);
 engine.registerComponent(ReactUi);
 engine.registerComponent(WeaponMenu);
 /* wle:auto-register:end */

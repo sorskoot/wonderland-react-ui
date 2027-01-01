@@ -89,6 +89,7 @@ function createOwner() {
                 attribute === MeshAttribute.Position ? positions : undefined
             ),
             update: vi.fn(),
+            destroy: vi.fn(),
         } as unknown as Mesh;
     });
     owner.engine = engine;

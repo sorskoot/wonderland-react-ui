@@ -1,9 +1,10 @@
 import {Material, Object3D} from '@wonderlandengine/api';
-import React, {forwardRef, useContext, useMemo} from 'react';
+import React, {forwardRef, useContext} from 'react';
 import {DEFAULT_THUMB_SIZE} from '../helpers/slider-helpers.js';
 import type {Color, SliderProps as HostSliderProps} from '../renderer-types.js';
 import {parseColor} from '../utils.js';
 import {FlatMaterial, MaterialContext} from './component-types.js';
+import {useMaterialClone} from './use-material-clone.js';
 import {warnMissingMaterial} from './warn.js';
 
 export interface SliderProps extends HostSliderProps {
@@ -19,7 +20,7 @@ const tempColor = new Float32Array(4);
 
 function useColor(given: Material | null | undefined, color: Color, brightness = 1) {
     const {panelMaterial} = useContext(MaterialContext);
-    const clone = useMemo(() => panelMaterial?.clone(), []);
+    const clone = useMaterialClone(panelMaterial, !given);
     if (given || !clone) return given;
     parseColor(color, tempColor);
     for (let i = 0; i < 3; ++i) tempColor[i] *= brightness;
