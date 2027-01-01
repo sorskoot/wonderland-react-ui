@@ -94,6 +94,17 @@ engine calls per frame (`test/e2e/models.spec.ts`, desktop); a menu without move
   there.
 - The orthographic demos' UI pipelines use depth function `always`, which hides models.
 
+The world-space demo has a weapon menu (`examples/demo/js/weapon-menu.tsx`) whose weapons are
+objects in `ReactUi_worldspace.wlp` with deactivated meshes. To try it on a headset connected by
+USB, package the demo and run:
+
+```sh
+npx http-server examples/demo/deploy/worldspace -p 8080 -c-1
+adb reverse tcp:8080 tcp:8080
+```
+
+Then open `http://localhost:8080` in the headset's browser.
+
 ## Materials and texture
 
 - **Flat** (the demo's panels): the walls need a different color, or the shape is hard to read.
@@ -119,8 +130,9 @@ Worth adding:
 
 Limits to know about:
 
-- The demo's text pipeline uses depth function `always`, so text shows through raised buttons in
-  front of it. UI with depth should use `less or equal`; this was not tried.
+- The demo panel's text pipeline uses depth function `always`, so text shows through raised
+  buttons and models in front of it. UI with depth should use `less or equal`, like the weapon
+  menu's "UI Text Depth Tested".
 - The orthographic demos use `always` for panels too. Seen head-on, their walls are invisible
   anyway, so depth has no effect there.
 - The walls have no back, which is only visible from behind the panel.

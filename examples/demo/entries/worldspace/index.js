@@ -17,6 +17,7 @@ import {InputProfile} from '@wonderlandengine/components';
 import {MouseLookComponent} from '@wonderlandengine/components';
 import {WasdControlsComponent} from '@wonderlandengine/components';
 import {ReactUi} from './../../js/react-ui.tsx';
+import {WeaponMenu} from './../../js/weapon-menu.tsx';
 /* wle:auto-imports:end */
 
 import { loadRuntime } from '@wonderlandengine/api';
@@ -88,6 +89,7 @@ engine.registerComponent(InputProfile);
 engine.registerComponent(MouseLookComponent);
 engine.registerComponent(WasdControlsComponent);
 engine.registerComponent(ReactUi);
+engine.registerComponent(WeaponMenu);
 /* wle:auto-register:end */
 
 engine.scene.load(`${Constants.ProjectName}.bin`).catch((e) => {

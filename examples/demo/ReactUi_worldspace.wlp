@@ -1,5 +1,424 @@
 {
     "objects": {
+        "210": {
+            "name": "Pistol",
+            "translation": [
+                1,
+                1,
+                -2
+            ]
+        },
+        "211": {
+            "name": "Pistol Slide",
+            "parent": "210",
+            "translation": [
+                0,
+                0.02,
+                -0.06
+            ],
+            "scaling": [
+                0.015,
+                0.02,
+                0.11
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "201"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "212": {
+            "name": "Pistol Grip",
+            "parent": "210",
+            "translation": [
+                0,
+                -0.05,
+                0.03
+            ],
+            "scaling": [
+                0.014,
+                0.055,
+                0.025
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "203"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "213": {
+            "name": "Pistol Trigger",
+            "parent": "210",
+            "translation": [
+                0,
+                -0.015,
+                -0.025
+            ],
+            "scaling": [
+                0.005,
+                0.015,
+                0.025
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "202"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "214": {
+            "name": "Pistol Sight",
+            "parent": "210",
+            "translation": [
+                0,
+                0.045,
+                -0.155
+            ],
+            "scaling": [
+                0.003,
+                0.005,
+                0.005
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "202"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "215": {
+            "name": "Rifle",
+            "translation": [
+                2,
+                1,
+                -2
+            ]
+        },
+        "216": {
+            "name": "Rifle Body",
+            "parent": "215",
+            "translation": [
+                0,
+                0,
+                0
+            ],
+            "scaling": [
+                0.025,
+                0.04,
+                0.15
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "202"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "217": {
+            "name": "Rifle Barrel",
+            "parent": "215",
+            "translation": [
+                0,
+                0.01,
+                -0.3
+            ],
+            "scaling": [
+                0.0125,
+                0.0125,
+                0.17
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "201"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "218": {
+            "name": "Rifle Handguard",
+            "parent": "215",
+            "translation": [
+                0,
+                -0.02,
+                -0.22
+            ],
+            "scaling": [
+                0.0225,
+                0.0225,
+                0.09
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "203"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "219": {
+            "name": "Rifle Stock",
+            "parent": "215",
+            "translation": [
+                0,
+                -0.03,
+                0.26
+            ],
+            "scaling": [
+                0.02,
+                0.05,
+                0.12
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "203"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "220": {
+            "name": "Rifle Magazine",
+            "parent": "215",
+            "translation": [
+                0,
+                -0.1,
+                -0.03
+            ],
+            "scaling": [
+                0.015,
+                0.07,
+                0.03
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "201"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "221": {
+            "name": "Rifle Scope",
+            "parent": "215",
+            "translation": [
+                0,
+                0.07,
+                -0.02
+            ],
+            "scaling": [
+                0.015,
+                0.0175,
+                0.08
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "201"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "222": {
+            "name": "Blaster",
+            "translation": [
+                3,
+                1,
+                -2
+            ]
+        },
+        "223": {
+            "name": "Blaster Body",
+            "parent": "222",
+            "translation": [
+                0,
+                0.02,
+                -0.04
+            ],
+            "scaling": [
+                0.04,
+                0.04,
+                0.1
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "201"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "224": {
+            "name": "Blaster Coil",
+            "parent": "222",
+            "translation": [
+                0,
+                0.02,
+                -0.18
+            ],
+            "scaling": [
+                0.025,
+                0.025,
+                0.05
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "204"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "225": {
+            "name": "Blaster Muzzle",
+            "parent": "222",
+            "translation": [
+                0,
+                0.02,
+                -0.25
+            ],
+            "scaling": [
+                0.035,
+                0.035,
+                0.02
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "202"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "226": {
+            "name": "Blaster Cell",
+            "parent": "222",
+            "translation": [
+                0,
+                0.075,
+                -0.03
+            ],
+            "scaling": [
+                0.01,
+                0.015,
+                0.07
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "204"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "227": {
+            "name": "Blaster Grip",
+            "parent": "222",
+            "translation": [
+                0,
+                -0.07,
+                0.03
+            ],
+            "scaling": [
+                0.0175,
+                0.06,
+                0.025
+            ],
+            "components": [
+                {
+                    "type": "mesh",
+                    "mesh": {
+                        "mesh": "8",
+                        "material": "202"
+                    },
+                    "active": false
+                }
+            ]
+        },
+        "228": {
+            "name": "WeaponMenu",
+            "translation": [
+                -3.133,
+                2.225,
+                -0.52
+            ],
+            "rotation": [
+                0,
+                -0.20535,
+                0,
+                0.978689
+            ],
+            "scaling": [
+                0.25,
+                0.25,
+                0.25
+            ],
+            "components": [
+                {
+                    "type": "weapon-menu",
+                    "weapon-menu": {
+                        "textMaterial": "205",
+                        "panelMaterial": "26",
+                        "panelMaterialTextured": "7",
+                        "space": "world",
+                        "width": 640,
+                        "height": 300,
+                        "pistol": "210",
+                        "rifle": "215",
+                        "blaster": "222"
+                    }
+                }
+            ]
+        },
         "14": {
             "name": "Player",
             "components": [
@@ -338,6 +757,117 @@
         }
     },
     "materials": {
+        "201": {
+            "name": "Weapon Steel",
+            "pipeline": "37",
+            "Phong": {
+                "ambientColor": [
+                    0.28,
+                    0.304,
+                    0.336,
+                    1
+                ],
+                "diffuseColor": [
+                    0.35,
+                    0.38,
+                    0.42,
+                    1
+                ],
+                "specularColor": [
+                    0.2,
+                    0.2,
+                    0.2,
+                    1
+                ],
+                "shininess": 30
+            }
+        },
+        "202": {
+            "name": "Weapon Dark",
+            "pipeline": "37",
+            "Phong": {
+                "ambientColor": [
+                    0.08,
+                    0.088,
+                    0.104,
+                    1
+                ],
+                "diffuseColor": [
+                    0.1,
+                    0.11,
+                    0.13,
+                    1
+                ],
+                "specularColor": [
+                    0.2,
+                    0.2,
+                    0.2,
+                    1
+                ],
+                "shininess": 30
+            }
+        },
+        "203": {
+            "name": "Weapon Wood",
+            "pipeline": "37",
+            "Phong": {
+                "ambientColor": [
+                    0.36,
+                    0.192,
+                    0.08,
+                    1
+                ],
+                "diffuseColor": [
+                    0.45,
+                    0.24,
+                    0.1,
+                    1
+                ],
+                "specularColor": [
+                    0.2,
+                    0.2,
+                    0.2,
+                    1
+                ],
+                "shininess": 30
+            }
+        },
+        "204": {
+            "name": "Weapon Glow",
+            "pipeline": "37",
+            "Phong": {
+                "ambientColor": [
+                    0.08,
+                    0.64,
+                    0.72,
+                    1
+                ],
+                "diffuseColor": [
+                    0.1,
+                    0.8,
+                    0.9,
+                    1
+                ],
+                "specularColor": [
+                    0.2,
+                    0.2,
+                    0.2,
+                    1
+                ],
+                "shininess": 30
+            }
+        },
+        "205": {
+            "link": {
+                "name": "DefaultFontMaterial",
+                "file": "default"
+            },
+            "name": "UI Text Depth Tested",
+            "Text": {
+                "font": "55"
+            },
+            "pipeline": "206"
+        },
         "200": {
             "name": "UI Lit Textured",
             "pipeline": "38",
@@ -626,6 +1156,16 @@
     "animations": {},
     "skins": {},
     "pipelines": {
+        "206": {
+            "link": {
+                "name": "Text",
+                "file": "default"
+            },
+            "name": "UI Text Depth Tested",
+            "depthTest": true,
+            "depthFunction": "less or equal",
+            "sampleAlphaToCoverage": true
+        },
         "79": {
             "link": {
                 "name": "Flat Opaque",

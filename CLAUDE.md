@@ -18,7 +18,8 @@ Layout:
   `ReactUi_worldspace.wlp`, `ReactUi_screenspace.wlp` (perspective, with VR) and
   `ReactUi_orthographic_worldspace.wlp`, `ReactUi_orthographic_screenspace.wlp` (orthographic
   view, orbital camera, UI pipelines with depth function `always`), plus
-  `ReactUi_worldspace_physx.wlp` (world space with PhysX enabled). `react-ui.tsx` gives the
+  `ReactUi_worldspace_physx.wlp` (world space with PhysX enabled). `ReactUi_worldspace.wlp` also
+  has a weapon menu (`js/weapon-menu.tsx`) showing scene objects with `Model`. `react-ui.tsx` gives the
   panel a fixed size in screen space, because there the root spans the canvas.
   - Each project has its own entry point, `entries/<name>/index.js`, outside the components'
     source path `js/`: the Editor rewrites the `wle:auto-*` blocks of an entry point inside `js/`
