@@ -284,3 +284,31 @@ test('buttons are hit where their raised faces are seen', async ({page}, testInf
     expect(checked).toBeGreaterThan(inWorld ? 60 : 8);
     if (inWorld) expect(misses).toBeGreaterThan(8);
 });
+
+test('children are in front of the mesh of their parent, with any z', async ({page}) => {
+    await openScenario(page, 'depth', 'Lit');
+    await expect.poll(() => raisedHeight(page, 'Lit')).toBeGreaterThan(0);
+
+    const gaps = await page.evaluate(() => {
+        const find = (objects: any[]): any =>
+            objects.reduce(
+                (ui, o) => ui ?? o.getComponent('react-ui') ?? find(o.children),
+                null
+            );
+        const ui = find(window.WL!.scene.children);
+        /* Height above the UI's base plane of what a node draws */
+        const height = (w: any) => {
+            const drawn = (w.content ?? w.object).findByNameDirect('mesh')[0] ?? w.object;
+            return ui.object.transformPointInverseWorld(drawn.getPositionWorld())[2];
+        };
+        const result: Record<string, number> = {};
+        for (const z of [0, 0.1, -0.0005]) {
+            window.depthProbe.setZ(z);
+            ui.update(0);
+            const nested = ui.ctx.wrappers.filter((w: any) => w.parent);
+            result[z] = Math.min(...nested.map((w: any) => height(w) - height(w.parent)));
+        }
+        return result;
+    });
+    for (const gap of Object.values(gaps)) expect(gap).toBeGreaterThan(1e-5);
+});

@@ -1,5 +1,3 @@
-import {Z_INC} from '../constants.js';
-
 export type MeshTransform = {
     position: [number, number, number];
     scaling?: [number, number, number];
@@ -11,26 +9,24 @@ export type MeshTransform = {
  * - For roundedRectangle and nineSlice we position the child at the center
  *   and reset scaling.
  * - For plain planes we position the child at the center and set scaling
- *   to half the width/height (planes use diameter 2 logic), with special
- *   handling for a provided z prop.
+ *   to half the width/height (planes use diameter 2 logic).
+ * The node's own object already has its z offset, so the child stays at z = 0. Moving it
+ * again would put it at the height of the node's children, or in front of them.
  */
 export function computeMeshChildTransforms(
     sw: number,
     sh: number,
-    propsZ: number | undefined,
     tag: string
 ): MeshTransform {
     const centerX = 0.5 * sw;
     const centerY = -0.5 * sh;
-    const z = Z_INC + (propsZ ?? 0);
 
     if (tag === 'roundedRectangle' || tag === 'nineSlice') {
-        return {position: [centerX, centerY, z], resetScaling: true};
+        return {position: [centerX, centerY, 0], resetScaling: true};
     }
 
     // plane/other
     const sx = 0.5 * sw;
     const sy = 0.5 * sh;
-    const sz = propsZ === undefined ? 0.5 * sw : 1;
-    return {position: [centerX, centerY, z], scaling: [sx, sy, sz]};
+    return {position: [centerX, centerY, 0], scaling: [sx, sy, sx]};
 }

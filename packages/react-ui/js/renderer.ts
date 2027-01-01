@@ -282,7 +282,7 @@ function applyNodeLayout(n: NodeWrapper, context: Context) {
             sw = 0;
             sh = 0;
         }
-        const transforms = computeMeshChildTransforms(sw, sh, n.props.z, n.tag);
+        const transforms = computeMeshChildTransforms(sw, sh, n.tag);
 
         const m = child.getComponent('mesh') ?? child.addComponent('mesh', {} as any);
         m.material = n.props.material;
@@ -1040,18 +1040,12 @@ export class NodeWrapper {
     }
 
     /**
-     * Heights at rest for a node on a parent whose front face is at `base`: from `bottom`
-     * to `top` is what a pointer can hit, `face` is where the node's children are attached.
+     * Heights at rest for a node on a parent whose front face is at `base`: a pointer can
+     * hit it from `bottom` to `face`, where its children are attached.
      */
-    getHeights(base: number): {bottom: number; top: number; face: number} {
-        const face = base + this.lift + this.raise;
-        /* The mesh object is lifted once more, see computeMeshChildTransforms() */
-        const isMesh =
-            this.tag === 'mesh' ||
-            this.tag === 'roundedRectangle' ||
-            this.tag === 'nineSlice';
-        const top = isMesh ? face + this.lift : face;
-        return {bottom: this.raise > 0 ? base + this.lift : top, top, face};
+    getHeights(base: number): {bottom: number; face: number} {
+        const bottom = base + this.lift;
+        return {bottom, face: bottom + this.raise};
     }
 
     /** Height at rest above the UI's base plane at which children are attached. */
@@ -1255,8 +1249,8 @@ function computeNodeEntry(
         width: w.node.getComputedWidth(),
         height: w.node.getComputedHeight(),
     };
-    const {bottom, top} = w.getHeights(base);
-    return computeEntryHeight(rect, bottom, top, x, y, slope);
+    const {bottom, face} = w.getHeights(base);
+    return computeEntryHeight(rect, bottom, face, x, y, slope);
 }
 
 /** Whether one of the nodes contains the other, or both are the same. */

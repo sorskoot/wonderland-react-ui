@@ -76,7 +76,8 @@ export interface YogaNodeProps {
     paddingLeft?: ValueTypeNoAuto;
     paddingRight?: ValueTypeNoAuto;
 
-    /* Relative z value to add to the usual increment, to allow widgets to render on top/behind other widgets */
+    /* Relative z value in scene units to add to the usual increment, to allow widgets to
+     * render on top/behind other widgets. Moves the node with its children. */
     z?: number;
 
     /* Height of the front face above the base, in pixel-like units. The front face and all

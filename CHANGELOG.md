@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Release pressed buttons when a pointer exits the button or canvas or is cancelled (per XR controller in world space), preserve keyed child moves, and report unsupported multiple root host elements clearly.
 - Release pressed buttons and clear hover state when a world-space cursor leaves the UI, since the cursor no longer reports the release there, and when a screen-space pointer is cancelled. This includes elements that only handle `onUp`.
 - Report `onHover` for a touch that presses before it moves, and no longer report `onUnhover` without a preceding `onHover`.
+- Apply `z` only once to a panel's or image's own mesh, so that children of a node with `z` are in front of it instead of behind. Text is now also in front of its panel without `z`, instead of in the same plane, which could flicker with a depth-tested text pipeline.
+- Scale `Plane` and `<mesh>` along z like along x when they have a `z` prop, too.
 
 ### Change
 

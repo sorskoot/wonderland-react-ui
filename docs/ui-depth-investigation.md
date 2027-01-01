@@ -137,6 +137,3 @@ Limits to know about:
   anyway, so depth has no effect there.
 - The walls have no back, which is only visible from behind the panel.
 - Each node with `depth` adds two objects and one mesh.
-- Existing bug, found on the way: `z` is applied twice to a panel's own mesh. With `z={0.1}` the
-  mesh sits at 0.101 and its text at 0.001, so nested panels end up behind their parent. Use `depth`
-  to raise a panel with its contents.
