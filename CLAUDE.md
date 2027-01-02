@@ -153,8 +153,21 @@ props or `MaterialContext`. The public components in `js/components/*.tsx` wrap 
 Panel9Slice and Image clone context materials when no material is passed; Text and Image
 **mutate** a caller-supplied material (`setColor`, `flatTexture`) rather than cloning it;
 Container/Row/Column/Plane neither clone nor color; Button keeps hover/active state.
-Mesh generation lives in `components/rounded-rectangle-mesh.ts` and `components/nine-slice.ts`;
-pure helpers (positioning, mesh transforms, text, prop comparison) are in `js/helpers/` and are
+Cloned materials come from `useMaterialClone` (`components/use-material-clone.ts`): the engine
+can't destroy materials, so a clone goes back to a pool per base material when its component
+unmounts, and its parameters are reset to the base's when it is reused. Never put a caller's
+material into it. (React strict mode renders each new component twice and drops the first
+render's clones, so in development they still grow.)
+
+Mesh generation lives in `components/rounded-rectangle-mesh.ts` and `components/nine-slice.ts`.
+Generated meshes come from `ctx.meshes` (`helpers/mesh-cache.ts`), a reference-counted cache per
+root: nodes with equal parameters share a mesh, a sole owner's mesh is rewritten in place, and the
+last release destroys it. The key must contain everything that the geometry depends on. Each
+`NodeWrapper` holds its `fill`, `border`, `sides` and `bevel` entries in `meshes` (a slider's are in
+`slider.meshes`) until `destroyTreeForNode`, also while its object is recreated. A caller's
+`props.mesh` never gets into the cache, which would write into it or destroy it.
+
+Pure helpers (positioning, mesh transforms, text, prop comparison) are in `js/helpers/` and are
 the main unit-test targets.
 
 `model` nodes (`helpers/model-helpers.ts`) copy the meshes of a scene object under a `pivot` object
@@ -163,11 +176,6 @@ the main unit-test targets.
 `updateHoverState()` starts hover effects through `ctx.updateNodeHover()`. `slider` nodes (`helpers/slider-helpers.ts`)
 keep their value and drag state in `wrapper.slider`; `onMove` passes the input source to
 `ctx.dragSliders()`, so a drag continues outside the node and belongs to one cursor.
-
-Generated meshes come from `ctx.meshes` (`helpers/mesh-cache.ts`): equal nodes share a
-reference-counted mesh, so never write into a node's mesh directly. Components clone materials with
-`useMaterialClone` (`components/use-material-clone.ts`), which reuses clones after unmounting, since
-the engine can't destroy materials.
 
 Package exports: `.` → `dist/index.js` (renderer + utils), `./components` →
 `dist/components.js`. A new component needs a re-export from `js/components.ts`; a new

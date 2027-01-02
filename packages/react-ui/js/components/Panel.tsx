@@ -57,7 +57,7 @@ export const Panel = forwardRef<Object3D, React.PropsWithChildren<PanelProps>>(
                 parseColor(props.backgroundColor ?? 'fff', tempColor)
             );
         /* Also for the walls of a panel with `depth`, which use the border's material. */
-        const needsBorder = Boolean(props.borderSize || props.borderColor !== undefined);
+        const needsBorder = Boolean(props.borderSize) || props.borderColor !== undefined;
         const bmat = useMaterialClone(
             context.panelMaterial,
             needsBorder && !props.borderMaterial

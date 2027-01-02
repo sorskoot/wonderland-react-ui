@@ -12,7 +12,7 @@ export interface MeshEntry {
 }
 
 /**
- * Generated meshes by what they were generated from, so that equal panels share one mesh.
+ * Generated meshes by what they were generated from, so that equal nodes share one mesh.
  * A mesh is destroyed when its last owner releases it.
  */
 export class MeshCache {
@@ -25,15 +25,15 @@ export class MeshCache {
     /**
      * Get the mesh for `params`, in place of the one that the owner has now.
      *
-     * @param current - What the owner got before, `null` if nothing.
+     * @param current - What the owner got before, `null` or `undefined` if nothing.
      * @param type - Name of the function that `create` calls.
-     * @param params - Everything that the mesh depends on.
+     * @param params - Everything that the mesh depends on, always in the same order.
      * @param create - Creates the mesh, or writes it into the given one if it fits.
      */
     update(
         current: MeshEntry | null | undefined,
         type: string,
-        params: Record<string, unknown>,
+        params: Record<string, number | boolean>,
         create: (oldMesh: Mesh | null) => Mesh
     ): MeshEntry {
         const key = `${type}:${Object.values(params).join()}`;
@@ -45,19 +45,21 @@ export class MeshCache {
             this.release(current);
             return existing;
         }
+
         /* E.g. a panel whose size is animated: write into its mesh instead of a new one. */
         if (current?.owners === 1) {
-            this._entries.delete(current.key);
             const mesh = create(current.mesh);
             if (mesh !== current.mesh) destroyMesh(current.mesh);
+            this._entries.delete(current.key);
             current.mesh = mesh;
             current.key = key;
             this._entries.set(key, current);
             return current;
         }
-        this.release(current);
+
         const entry = {mesh: create(null), key, owners: 1};
         this._entries.set(key, entry);
+        this.release(current);
         return entry;
     }
 

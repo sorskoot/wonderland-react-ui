@@ -29,11 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Report `onHover` for a touch that presses before it moves, and no longer report `onUnhover` without a preceding `onHover`.
 - Apply `z` only once to a panel's or image's own mesh, so that children of a node with `z` are in front of it instead of behind. Text is now also in front of its panel without `z`, instead of in the same plane, which could flicker with a depth-tested text pipeline.
 - Scale `Plane` and `<mesh>` along z like along x when they have a `z` prop, too.
+- Free the generated meshes of panels, images and 9-slices when they are unmounted, lose their border or change `resolution`. Equal ones now share a mesh, so don't modify the mesh of a UI object directly.
+- Reuse the cloned materials of unmounted components, because Wonderland Engine can't destroy materials, so that repeatedly opening and closing a UI no longer uses more memory. Components no longer clone a material that they don't use: `Panel` clones one for its border only if it has a `borderSize` or `borderColor`, and none if the material is passed as a prop.
+- Accept every React 18 version from 18.2.0 as a peer dependency. Requiring exactly 18.3.0 made npm refuse to install the library next to React 18.3.1.
 
 ### Change
 
-- Share generated meshes between equal panels, and free them when the panels are removed. They were never freed before.
-- Reuse the cloned materials of removed components, because Wonderland Engine can't destroy materials. `Panel` only clones a material for its border if it has a `borderSize` or `borderColor`, and no component clones one if it gets a `material`.
 - Combine the two demo projects (`examples/example_worldspace` and `examples/example_screenspace`) into one folder, `examples/demo`, with shared assets and code. It now holds five projects: the world-space and screen-space demos, an orthographic version of each, and a world-space demo with PhysX.
 - Update only the scene objects whose props or layout changed in a layout pass, instead of repositioning every node and regenerating its mesh on each update.
 - Measure unchanged text only once instead of on every layout pass. Text nodes no longer keep their measured size as their width and height style.
